@@ -1,56 +1,59 @@
-window.MATHMD_SAMPLE = `# MJ-10 Study Sheet: Theory of Equations & Higher Arithmetic
+window.MATHMD_SAMPLE = `# Welcome to MathMD Studio
 
-Welcome to **MathMD Studio** — paste any chat from Google AI Studio, Gemini, or ChatGPT on the left to preview and export clean **Responsive HTML**, **Desktop A4 PDF**, or **Mobile Phone PDF** with zero broken math.
+Turn **ChatGPT**, **Gemini**, and **Google AI Studio** study chats into clean, phone-ready **Responsive HTML**, **Desktop A4 PDF**, and **Mobile Phone PDF** — with sharp LaTeX math and readable tables.
 
----
-
-### 1. Quick Concept Check (Polynomials & Congruences)
-
-Every polynomial equation $f(x) = a_0 x^n + a_1 x^{n-1} + \\dots + a_n = 0$ ($a_0 \\neq 0$) of degree $n$ has **exactly $n$ roots** in $\\mathbb{C}$.
-
-* **Descartes' Rule of Signs:** The number of positive real roots cannot exceed the sign changes in $f(x)$, and negative real roots cannot exceed sign changes in $f(-x)$.
-* **Linear Congruence:** The congruence $9x \\equiv 12 \\pmod{15}$ has solutions because $\\gcd(9, 15) = 3 \\mid 12$ $\\rightarrow$ yielding $3$ incongruent solutions modulo $15$.
-* **Euler's $\\phi$-Function:** For $n = 900 = 2^2 \\cdot 3^2 \\cdot 5^2$, we compute:
-
-$$\\phi(900) = 900\\left(1 - \\frac{1}{2}\\right)\\left(1 - \\frac{1}{3}\\right)\\left(1 - \\frac{1}{5}\\right) = 240$$
-
-> **Exam Tip:** Always check whether $x = 0$ is a root before applying Descartes' Rule of Signs, and remember that complex roots of real polynomials always occur in conjugate pairs $\\alpha \\pm i\\beta$.
+> **Quick Start:** Tap **Paste** (or drop a \`.md\` / \`.txt\` file) on the left to replace this guide with your own notes. Your draft auto-saves locally in this browser.
 
 ---
 
-### 2. Chapter-by-Chapter Study Roadmap
+### 1. How to Copy Properly from AI Chats (Important!)
 
-Try switching between **PC** and **Mobile** preview above to see this 4-column table adapt into stacked cards automatically:
+To keep **headings**, **bold text**, **tables**, and **math formulas** intact, always copy as **Markdown** — not plain text:
 
-| Order | Chapter & Pages | Core Topics | Must-Solve Problems |
+* **Google AI Studio:** Click the **\`⋮\` (3-dot menu)** on a reply → choose **Copy as Markdown** *(do not use "Copy as text")*.
+* **ChatGPT / Gemini / Claude:** Click the **Copy icon** directly under the AI message *(avoid highlighting text manually)*.
+* **Downloading \`.md\` files from ChatGPT:** Ask for *"standard Markdown with \`$...$\` and \`$$...$$\` math (do not convert with Pandoc)"*.
+
+---
+
+### 2. Choose Your Best Export Format
+
+Switch between **PC** and **Mobile 390px** above to watch this table automatically transform into clean stacked cards on phone screens:
+
+| Export Option | Best For | Layout & Features | Privacy & Speed |
 | :--- | :--- | :--- | :--- |
-| **Step 1** | **Ch 7: Descartes' Rule of Signs**<br>*(Pages 157–164)* | Counting $+ / -$ sign changes for $f(x)$ and $f(-x)$ | All 5 Worked Examples + PYQ Q2 ($x^4 + 15x^2 + 7x - 11 = 0$) |
-| **Step 2** | **Ch 3: Symmetric Functions**<br>*(Pages 52–74)* | Evaluating $\\sum\\alpha^2, \\sum\\alpha^2\\beta, \\sum\\alpha^3, \\sum\\alpha^2\\beta^2$ | Worked Examples 1 to 9 + Newton's Theorem Ex 1–4 |
-| **Step 3** | **Ch 5: Cardon's Method**<br>*(Pages 121–138)* | Solving $x^3 + px + q = 0$ (1 real root, equal roots, and $\\cos$ form) | All 10 Worked Examples (PYQ: $x^3 - 12x - 8\\sqrt{2} = 0$) |
-| **Step 4** | **Number Theory: Congruences**<br>*(S.B. Malik, Ch 3–4)* | Chinese Remainder Theorem, Fermat's, Euler's & Wilson's Theorems | Ex 11 (Q1–Q4) + Evaluating $\\phi(n)$ and last digits of $3^{100}$ |
+| **Download HTML** | Daily revision on **PC & Android** | Responsive layout, stacked mobile table cards, searchable **Contents** drawer | **Instant** • 100% local on your device |
+| **Mobile PDF** | Sharing on **WhatsApp / Telegram** | Phone-sized **$4 \\times 7.5\\text{ in}$** pages, zero pinch-zooming, auto-fitted math | **1-Click (~3s)** via Cloudflare *(not stored)* |
+| **Desktop PDF** | **Laptop reading** or **Xerox printing** | Crisp **A4** sheets with full tables *(switch to **Light** mode before Xerox printing)* | **1-Click (~3s)** via Cloudflare *(not stored)* |
 
 ---
 
-### 3. Block Equation & Code Shielding Check
+### 3. Live Math & Formula Demo
 
-For a depressed cubic $x^3 + 3Hx + G = 0$, Cardon's substitution $x = u + v$ gives:
+MathMD Studio supports inline math like $E = mc^2$, conditional probability $P(A \\mid B) = \\frac{P(A \\cap B)}{P(B)}$, and sums $\\sum_{k=1}^{n} k = \\frac{n(n+1)}{2}$.
 
-$$x = \\left(-\\frac{G}{2} + \\sqrt{\\frac{G^2}{4} + H^3}\\right)^{1/3} + \\left(-\\frac{G}{2} - \\sqrt{\\frac{G^2}{4} + H^3}\\right)^{1/3}$$
+For any quadratic equation $ax^2 + bx + c = 0$ ($a \\neq 0$), the roots are given by:
 
-Dollar signs inside code blocks (such as bash variables \`$HOME\`) stay protected and are never mangled as math:
+$$x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}$$
+
+Multi-line derivations using \`\\begin{align*}\` also render cleanly without needing extra \`$$\` tags:
+
+\\begin{align*}
+e^{i\\theta} &= \\cos\\theta + i\\sin\\theta \\\\
+e^{i\\pi} + 1 &= 0
+\\end{align*}
+
+---
+
+### 4. Code Blocks & Currency Protection
+
+Dollar signs in prices ($50–$100) and inside code blocks (such as \`$HOME\`) stay untouched and are never mistaken for math:
 
 \`\`\`python
-def euler_phi(n: int) -> int:
-    # Price test: $100 should never trigger LaTeX inside code
-    result, p = n, 2
-    while p * p <= n:
-        if n % p == 0:
-            while n % p == 0:
-                n //= p
-            result -= result // p
-        p += 1
-    return result - (result // n if n > 1 else 0)
+def quadratic_discriminant(a: float, b: float, c: float) -> float:
+    # Currency like $100 stays plain text inside code
+    return b**2 - 4 * a * c
 
-print("phi(900) =", euler_phi(900))
+print("D =", quadratic_discriminant(1, -5, 6))
 \`\`\`
 `;
