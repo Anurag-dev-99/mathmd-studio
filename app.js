@@ -55,6 +55,7 @@
         const btnDownloadHtml = document.getElementById("btn-download-html");
         const btnDesktopPdf = document.getElementById("btn-desktop-pdf");
         const btnMobilePdf = document.getElementById("btn-mobile-pdf");
+        const studioToast = document.getElementById("studio-toast");
 
         const savedDraft = readStorage(STORAGE_KEYS.draft, null);
         const state = {
@@ -66,8 +67,23 @@
             mobileTab: "edit",
             lastResult: null,
             previewReady: false,
-            queuedPayload: null
+            queuedPayload: null,
+            exportingPdf: false
         };
+
+        let toastTimer = null;
+        function showToast(message, variant = "info", durationMs = 3600) {
+            if (!studioToast) return;
+            clearTimeout(toastTimer);
+            studioToast.textContent = message;
+            studioToast.classList.remove("is-success", "is-warn");
+            if (variant === "success") studioToast.classList.add("is-success");
+            if (variant === "warn") studioToast.classList.add("is-warn");
+            studioToast.hidden = false;
+            toastTimer = setTimeout(() => {
+                studioToast.hidden = true;
+            }, durationMs);
+        }
 
         mdEditor.value = state.markdown;
         docTitleInput.value = state.customTitle;
@@ -280,18 +296,51 @@
             });
         });
 
-        function triggerPrintNow(mode) {
+        async function exportPdfNow(mode) {
+            if (state.exportingPdf) return;
             const result = convertNow();
-            window.MathMDExporter.printPdf({
-                title: result.title,
-                bodyHtml: result.bodyHtml,
-                theme: state.theme,
-                mode
-            });
+            const activeBtn = mode === "mobile" ? btnMobilePdf : btnDesktopPdf;
+            const originalHtml = activeBtn.innerHTML;
+
+            state.exportingPdf = true;
+            btnDesktopPdf.disabled = true;
+            btnMobilePdf.disabled = true;
+            activeBtn.classList.add("is-loading");
+            activeBtn.innerHTML = `<span class="btn-spinner" aria-hidden="true"></span><span>Generating...</span>`;
+
+            try {
+                await window.MathMDExporter.downloadPdfViaCloud({
+                    title: result.title,
+                    bodyHtml: result.bodyHtml,
+                    theme: state.theme,
+                    mode
+                });
+                showToast(
+                    mode === "mobile" ? "Mobile PDF downloaded!" : "Desktop A4 PDF downloaded!",
+                    "success"
+                );
+            } catch (err) {
+                const msg = err && err.status === 429
+                    ? "Cloud PDF limit reached — opening browser Print instead."
+                    : "Cloud PDF unavailable — opening browser Print instead.";
+                showToast(msg, "warn", 4500);
+                window.MathMDExporter.printPdf({
+                    title: result.title,
+                    bodyHtml: result.bodyHtml,
+                    theme: state.theme,
+                    mode
+                });
+            } finally {
+                activeBtn.innerHTML = originalHtml;
+                activeBtn.classList.remove("is-loading");
+                btnDesktopPdf.disabled = false;
+                btnMobilePdf.disabled = false;
+                state.exportingPdf = false;
+            }
         }
 
-        btnDesktopPdf.addEventListener("click", () => triggerPrintNow("desktop"));
-        btnMobilePdf.addEventListener("click", () => triggerPrintNow("mobile"));
+        btnDesktopPdf.addEventListener("click", () => exportPdfNow("desktop"));
+        btnMobilePdf.addEventListener("click", () => exportPdfNow("mobile"));
         document.addEventListener("keydown", (e) => {
             if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
                 e.preventDefault();

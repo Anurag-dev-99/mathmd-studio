@@ -21,7 +21,7 @@
                 <div class="brand-text">
                     <div class="brand-title-row">
                         <h1 class="brand-title">MathMD Studio</h1>
-                        <span class="privacy-badge">100% Client-Side &bull; Private</span>
+                        <span class="privacy-badge">Local HTML &bull; 1-Click PDF</span>
                     </div>
                     <p class="brand-subtitle">AI &amp; Math Markdown to Responsive HTML, Desktop A4 PDF &amp; Mobile Phone PDF</p>
                 </div>
@@ -36,7 +36,7 @@
                     </svg>
                     <span>Download HTML</span>
                 </button>
-                <button type="button" class="btn btn-secondary" id="btn-desktop-pdf" title="Export Desktop A4 PDF (Save as PDF; enable Background graphics for Dark Mode)">
+                <button type="button" class="btn btn-secondary" id="btn-desktop-pdf" title="Download Desktop A4 PDF">
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
                         <polyline points="14 2 14 8 20 8"></polyline>
@@ -45,7 +45,7 @@
                     </svg>
                     <span>Desktop PDF</span>
                 </button>
-                <button type="button" class="btn btn-secondary" id="btn-mobile-pdf" title="Export Mobile Phone PDF (4×7.5 in; Save as PDF in Chrome/Edge; enable Background graphics for Dark Mode)">
+                <button type="button" class="btn btn-secondary" id="btn-mobile-pdf" title="Download Mobile Phone PDF (4×7.5 in)">
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <rect x="6" y="2" width="12" height="20" rx="2" ry="2"></rect>
                         <line x1="12" y1="18" x2="12.01" y2="18"></line>
@@ -149,6 +149,8 @@
             </section>
         </main>
     </div>
+
+    <div class="studio-toast" id="studio-toast" role="status" aria-live="polite" hidden></div>
 
     <script src="vendor/marked/marked.min.js"></script>
     <script src="sample-note.js"></script>

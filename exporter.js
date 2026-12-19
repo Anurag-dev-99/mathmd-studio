@@ -3,6 +3,7 @@
 
     const KATEX_CDN_CSS = "https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css";
     const KATEX_CDN_JS = "https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js";
+    const PDF_WORKER_URL = "https://delicate-mud-7800.nanurag441.workers.dev/pdf";
 
     function escapeAttr(str) {
         return String(str)
@@ -25,6 +26,15 @@
             .replace(/[^a-z0-9]+/g, "-")
             .replace(/^-+|-+$/g, "");
         return (slug || "mathmd-notes") + ".html";
+    }
+
+    function slugifyPdfFilename(title, mode) {
+        const slug = String(title || "")
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, "-")
+            .replace(/^-+|-+$/g, "");
+        const base = slug || "mathmd-notes";
+        return mode === "mobile" ? `${base}_mobile.pdf` : `${base}.pdf`;
     }
 
     // Shared document CSS used by both the Responsive HTML Archive and Print PDF templates
@@ -1486,11 +1496,13 @@
             bodyHtml = "",
             theme = "dark",
             mode = "desktop",
+            assetMode = "local",
             baseHref = ""
         } = options;
 
         const isMobile = mode === "mobile";
         const isLight = theme === "light";
+        const useCdn = assetMode === "cdn";
 
         const extraStyles = [];
         if (isLight) extraStyles.push(DESKTOP_PRINT_LIGHT_CSS);
@@ -1503,15 +1515,18 @@
         if (isMobile) bodyClasses.push("mobile-pdf");
         if (isLight) bodyClasses.push("theme-light");
         const editionBadge = isMobile ? "Mobile PDF" : "A4 PDF";
-        const baseTag = baseHref ? `<base href="${escapeAttr(baseHref)}">\n    ` : "";
+        const baseTag = !useCdn && baseHref ? `<base href="${escapeAttr(baseHref)}">\n    ` : "";
+        const katexCss = useCdn ? KATEX_CDN_CSS : "vendor/katex/katex.min.css";
+        const katexJs = useCdn ? KATEX_CDN_JS : "vendor/katex/katex.min.js";
 
         return `<!DOCTYPE html>
+<!-- mathmd-pdf-payload -->
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     ${baseTag}<title>${escapeHtmlText(title)}</title>
-    <link rel="stylesheet" href="vendor/katex/katex.min.css">
+    <link rel="stylesheet" href="${escapeAttr(katexCss)}">
     <style>${BASE_SHARED_CSS}${DESKTOP_PRINT_DARK_CSS}${extraStyles.join("\n")}</style>
 </head>
 <body class="${bodyClasses.join(" ")}">
@@ -1531,7 +1546,7 @@
         </main>
     </div>
 
-    <script src="vendor/katex/katex.min.js"><\/script>
+    <script src="${escapeAttr(katexJs)}"><\/script>
     <script>
         ${SHARED_RUNTIME_JS}
 
@@ -1604,19 +1619,26 @@
         }
 
         window.__printReady = new Promise((resolve) => {
+            let resolved = false;
+            const markReady = () => {
+                if (resolved) return;
+                resolved = true;
+                prepareMobilePdfLayout();
+                requestAnimationFrame(() => requestAnimationFrame(() => {
+                    document.body.setAttribute("data-pdf-ready", "true");
+                    resolve();
+                }));
+            };
             document.addEventListener("DOMContentLoaded", () => {
                 prepareTables(document);
                 renderAllMath(document);
                 decorateCodeBlocks(document);
                 prepareMobilePdfLayout();
-                const finish = () => {
-                    prepareMobilePdfLayout();
-                    requestAnimationFrame(() => requestAnimationFrame(resolve));
-                };
+                setTimeout(markReady, 5000);
                 if (document.fonts && document.fonts.ready) {
-                    document.fonts.ready.then(finish);
+                    document.fonts.ready.then(markReady, markReady);
                 } else {
-                    finish();
+                    markReady();
                 }
             });
         });
@@ -1692,11 +1714,72 @@
         });
     }
 
+    async function downloadPdfViaCloud({ title, bodyHtml, theme, mode, workerUrl = PDF_WORKER_URL }) {
+        const filename = slugifyPdfFilename(title, mode);
+        const printHtml = buildPrintDocument({
+            title,
+            bodyHtml,
+            theme,
+            mode,
+            assetMode: "cdn"
+        });
+
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 35000);
+
+        let response;
+        try {
+            response = await fetch(workerUrl, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "X-MathMD-Client": "web-v1"
+                },
+                body: JSON.stringify({
+                    html: printHtml,
+                    mode: mode === "mobile" ? "mobile" : "desktop",
+                    filename
+                }),
+                signal: controller.signal
+            });
+        } finally {
+            clearTimeout(timer);
+        }
+
+        const contentType = response.headers.get("Content-Type") || "";
+        if (!response.ok || !contentType.includes("application/pdf")) {
+            let errMessage = "Cloud PDF service unavailable.";
+            try {
+                const errJson = await response.json();
+                if (errJson && errJson.error) errMessage = errJson.error;
+            } catch (_) {
+                // Keep generic error message
+            }
+            const err = new Error(errMessage);
+            err.status = response.status;
+            throw err;
+        }
+
+        const blob = await response.blob();
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = filename;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 2000);
+        return { ok: true, filename };
+    }
+
     global.MathMDExporter = {
+        PDF_WORKER_URL,
         buildArchiveDocument,
         buildPrintDocument,
         downloadHtmlFile,
+        downloadPdfViaCloud,
         printPdf,
-        slugifyFilename
+        slugifyFilename,
+        slugifyPdfFilename
     };
 })(window);
