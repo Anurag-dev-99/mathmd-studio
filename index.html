@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MathMD Studio — AI &amp; Math Markdown to HTML/PDF</title>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238ab4f8' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolygon points='12 2 2 7 12 12 22 7 12 2'/%3E%3Cpolyline points='2 17 12 22 22 17'/%3E%3Cpolyline points='2 12 12 17 22 12'/%3E%3C/svg%3E">
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="studio-shell">
+        <header class="studio-header">
+            <div class="brand-group">
+                <div class="brand-logo" aria-hidden="true">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
+                        <polyline points="2 17 12 22 22 17"></polyline>
+                        <polyline points="2 12 12 17 22 12"></polyline>
+                    </svg>
+                </div>
+                <div class="brand-text">
+                    <div class="brand-title-row">
+                        <h1 class="brand-title">MathMD Studio</h1>
+                        <span class="privacy-badge">100% Client-Side &bull; Private</span>
+                    </div>
+                    <p class="brand-subtitle">AI &amp; Math Markdown to Responsive HTML, Desktop A4 PDF &amp; Mobile Phone PDF</p>
+                </div>
+            </div>
+
+            <div class="export-actions">
+                <button type="button" class="btn btn-primary" id="btn-download-html" title="Download standalone responsive HTML file">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                        <polyline points="7 10 12 15 17 10"></polyline>
+                        <line x1="12" y1="15" x2="12" y2="3"></line>
+                    </svg>
+                    <span>Download HTML</span>
+                </button>
+                <button type="button" class="btn btn-secondary" id="btn-desktop-pdf" title="Export Desktop A4 PDF (Save as PDF; enable Background graphics for Dark Mode)">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                        <polyline points="14 2 14 8 20 8"></polyline>
+                        <line x1="16" y1="13" x2="8" y2="13"></line>
+                        <line x1="16" y1="17" x2="8" y2="17"></line>
+                    </svg>
+                    <span>Desktop PDF</span>
+                </button>
+                <button type="button" class="btn btn-secondary" id="btn-mobile-pdf" title="Export Mobile Phone PDF (4×7.5 in; Save as PDF in Chrome/Edge; enable Background graphics for Dark Mode)">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <rect x="6" y="2" width="12" height="20" rx="2" ry="2"></rect>
+                        <line x1="12" y1="18" x2="12.01" y2="18"></line>
+                    </svg>
+                    <span>Mobile PDF</span>
+                </button>
+            </div>
+        </header>
+
+        <div class="mobile-pane-tabs" role="tablist" aria-label="Workspace view">
+            <button type="button" class="tab-btn is-active" id="btn-tab-edit" role="tab" aria-selected="true">Write / Paste</button>
+            <button type="button" class="tab-btn" id="btn-tab-preview" role="tab" aria-selected="false">Preview</button>
+        </div>
+
+        <main class="studio-workspace" id="studio-workspace" data-mobile-tab="edit">
+            <section class="pane editor-pane" id="editor-pane" aria-label="Markdown editor">
+                <div class="pane-toolbar">
+                    <div class="toolbar-row">
+                        <input
+                            type="text"
+                            id="doc-title-input"
+                            class="title-input"
+                            placeholder="Auto from # Heading or filename"
+                            aria-label="Custom document title"
+                        >
+                        <div class="tool-btn-group">
+                            <input type="file" id="file-input" accept=".md,.markdown,.txt,text/markdown,text/plain" hidden>
+                            <button type="button" class="btn btn-ghost" id="btn-upload">Upload .md/.txt</button>
+                            <button type="button" class="btn btn-ghost" id="btn-sample">Load Sample</button>
+                            <button type="button" class="btn btn-ghost btn-danger-ghost" id="btn-clear">Clear</button>
+                        </div>
+                    </div>
+                    <div class="toolbar-meta">
+                        <span class="stats-badge" id="stats-badge">0 words &middot; 0 math &middot; 0 tables</span>
+                        <span class="autosave-hint">Draft auto-saved locally</span>
+                    </div>
+                </div>
+
+                <div class="editor-body">
+                    <textarea
+                        id="md-editor"
+                        class="md-editor"
+                        spellcheck="false"
+                        aria-label="Markdown source input"
+                        placeholder="Paste AI Studio / Gemini / ChatGPT Markdown here... or drag &amp; drop a .md / .txt file."
+                    ></textarea>
+                    <div class="drop-overlay" id="drop-overlay" hidden>
+                        <div class="drop-overlay-box">
+                            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                                <polyline points="17 8 12 3 7 8"></polyline>
+                                <line x1="12" y1="3" x2="12" y2="15"></line>
+                            </svg>
+                            <span>Drop .md or .txt file to load</span>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section class="pane preview-pane" id="preview-pane" aria-label="Live document preview">
+                <div class="pane-toolbar preview-toolbar">
+                    <div class="preview-controls-left">
+                        <span class="toolbar-label">Preview</span>
+                        <div class="segmented" role="group" aria-label="Preview viewport">
+                            <button type="button" class="seg-btn is-active" id="btn-view-pc" aria-pressed="true">
+                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                    <rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect>
+                                    <line x1="8" y1="21" x2="16" y2="21"></line>
+                                    <line x1="12" y1="17" x2="12" y2="21"></line>
+                                </svg>
+                                <span>PC</span>
+                            </button>
+                            <button type="button" class="seg-btn" id="btn-view-mobile" aria-pressed="false">
+                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                    <rect x="6" y="2" width="12" height="20" rx="2" ry="2"></rect>
+                                    <line x1="12" y1="18" x2="12.01" y2="18"></line>
+                                </svg>
+                                <span>Mobile 390px</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="preview-controls-right">
+                        <div class="segmented" role="group" aria-label="Document theme">
+                            <button type="button" class="seg-btn is-active" id="btn-theme-dark" aria-pressed="true">Dark</button>
+                            <button type="button" class="seg-btn" id="btn-theme-light" aria-pressed="false">Light</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="preview-stage" id="preview-stage">
+                    <div class="preview-shell" id="preview-shell">
+                        <div class="phone-chrome" aria-hidden="true">
+                            <span class="phone-time">9:41</span>
+                            <span class="phone-notch">Phone Preview &bull; 390px</span>
+                            <span class="phone-battery">5G</span>
+                        </div>
+                        <iframe id="preview-frame" class="preview-frame" title="Live MathMD Preview"></iframe>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <script src="vendor/marked/marked.min.js"></script>
+    <script src="sample-note.js"></script>
+    <script src="converter.js"></script>
+    <script src="exporter.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
