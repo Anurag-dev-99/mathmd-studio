@@ -152,10 +152,36 @@
         return false;
     }
 
+    function normalizePandocRawTex(mdText) {
+        if (!mdText.includes("{=tex}")) return mdText;
+
+        const cleanPandocMathBody = (raw) => String(raw || "")
+            .replace(/```\{=tex\}\s*\n?([\s\S]*?)```/g, "$1")
+            .replace(/`([^`\n]+)`\{=tex\}/g, "$1")
+            .replace(/\\([\^_<>[\]|])/g, "$1");
+
+        // 1. Clean \[ ... \] display math blocks containing Pandoc {=tex} fragments
+        let out = mdText.replace(/^\\\[([\s\S]*?)\\\][ \t]*$/gm, (_, inner) => {
+            if (!inner.includes("{=tex}") && !/\\[\^_<>[\]|]/.test(inner)) {
+                return `\\[${inner}\\]`;
+            }
+            return `\\[\n${cleanPandocMathBody(inner).trim()}\n\\]`;
+        });
+
+        // 2. Clean inline (...) expressions that contain Pandoc `...`{=tex} fragments
+        out = out.replace(/\(([^()\n]*`[^`\n]+`\{=tex\}[^()\n]*)\)/g, (_, inner) => {
+            return `$${cleanPandocMathBody(inner).trim()}$`;
+        });
+
+        // 3. Clean any remaining standalone `...`{=tex} spans
+        out = out.replace(/`([^`\n]+)`\{=tex\}/g, (_, inner) => `$${inner.trim()}$`);
+        return out;
+    }
+
     function protectMath(mdText, nonceInput) {
         const nonce = nonceInput || makeNonce();
         const codeStore = [];
-        let text = shieldFencedCodeBlocks(mdText, codeStore, nonce);
+        let text = shieldFencedCodeBlocks(normalizePandocRawTex(mdText), codeStore, nonce);
 
         // Shield inline code spans (up to matching backtick count, never spanning blank lines)
         text = text.replace(/(`+)(?!`)((?:(?!\n\n)[\s\S])+?)(?<!`)\1(?!`)/g, (match) => {
@@ -217,6 +243,15 @@
 
         const codeRe = new RegExp(`MMDCODE${nonce}X(\\d+)Z`, "g");
         text = text.replace(codeRe, (_, idx) => codeStore[Number(idx)]);
+        // Never allow shielded code placeholders to leak inside extracted math expressions
+        for (const entry of mathStore) {
+            if (entry.tex.includes(nonce)) {
+                entry.tex = entry.tex.replace(codeRe, (_, idx) => codeStore[Number(idx)]);
+            }
+            if (entry.raw && entry.raw.includes(nonce)) {
+                entry.raw = entry.raw.replace(codeRe, (_, idx) => codeStore[Number(idx)]);
+            }
+        }
         return { protectedMd: text, mathStore, nonce };
     }
 
