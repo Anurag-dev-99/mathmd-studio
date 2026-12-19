@@ -1757,6 +1757,10 @@
             }
             const err = new Error(errMessage);
             err.status = response.status;
+            const retryHeader = Number(response.headers.get("Retry-After") || "0");
+            if (Number.isFinite(retryHeader) && retryHeader > 0) {
+                err.retryAfter = Math.ceil(retryHeader);
+            }
             throw err;
         }
 

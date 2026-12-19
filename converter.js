@@ -186,6 +186,157 @@
         return out;
     }
 
+    const DANGEROUS_TAGS = new Set([
+        "script", "style", "iframe", "object", "embed", "form", "button",
+        "textarea", "select", "option", "meta", "link", "base", "svg",
+        "math", "noscript", "template", "applet", "frame", "frameset"
+    ]);
+
+    const ALLOWED_TAGS = new Set([
+        "h1", "h2", "h3", "h4", "h5", "h6", "p", "br", "hr",
+        "strong", "b", "em", "i", "del", "s", "u", "mark", "sub", "sup",
+        "blockquote", "pre", "code", "ul", "ol", "li", "dl", "dt", "dd",
+        "table", "thead", "tbody", "tfoot", "tr", "th", "td",
+        "a", "img", "details", "summary", "div", "span", "input"
+    ]);
+
+    function isSafeHref(raw) {
+        const val = String(raw || "").trim();
+        if (!val) return false;
+        if (val.startsWith("#") || val.startsWith("/") || val.startsWith("./") || val.startsWith("../")) {
+            return true;
+        }
+        const lower = val.replace(/[\u0000-\u0020]+/g, "").toLowerCase();
+        return lower.startsWith("https://") || lower.startsWith("http://") || lower.startsWith("mailto:");
+    }
+
+    function isSafeImageSrc(raw) {
+        const val = String(raw || "").trim();
+        if (!val) return false;
+        const lower = val.replace(/[\u0000-\u0020]+/g, "").toLowerCase();
+        return (
+            lower.startsWith("https://") ||
+            lower.startsWith("http://") ||
+            lower.startsWith("data:image/png;") ||
+            lower.startsWith("data:image/jpeg;") ||
+            lower.startsWith("data:image/jpg;") ||
+            lower.startsWith("data:image/gif;") ||
+            lower.startsWith("data:image/webp;")
+        );
+    }
+
+    function sanitizeHtml(rawHtml) {
+        const html = String(rawHtml || "");
+        if (!html) return "";
+
+        // Browser DOM sanitizer (strict tag + attribute allowlist)
+        if (global.document && typeof global.document.createElement === "function") {
+            const tpl = global.document.createElement("template");
+            tpl.innerHTML = html;
+
+            const cleanNode = (node) => {
+                const children = Array.from(node.childNodes);
+                for (const child of children) {
+                    if (child.nodeType === 8) {
+                        // Remove HTML comments
+                        child.remove();
+                        continue;
+                    }
+                    if (child.nodeType !== 1) continue;
+
+                    const tag = child.tagName.toLowerCase();
+                    if (DANGEROUS_TAGS.has(tag)) {
+                        child.remove();
+                        continue;
+                    }
+                    if (!ALLOWED_TAGS.has(tag)) {
+                        // Unwrap unknown tags but keep sanitized inner content
+                        cleanNode(child);
+                        const frag = global.document.createDocumentFragment();
+                        while (child.firstChild) frag.appendChild(child.firstChild);
+                        child.replaceWith(frag);
+                        continue;
+                    }
+
+                    // Filter attributes strictly
+                    for (const attr of Array.from(child.attributes)) {
+                        const name = attr.name.toLowerCase();
+                        const value = attr.value;
+                        if (name.startsWith("on") || name === "style" || name === "srcdoc") {
+                            child.removeAttribute(attr.name);
+                            continue;
+                        }
+                        if (name === "class") {
+                            const safeClass = value.replace(/[^a-zA-Z0-9 _-]/g, "").trim();
+                            if (safeClass) child.setAttribute("class", safeClass);
+                            else child.removeAttribute("class");
+                        } else if (name === "id") {
+                            const safeId = value.replace(/[^a-zA-Z0-9_-]/g, "").trim();
+                            if (safeId) child.setAttribute("id", safeId);
+                            else child.removeAttribute("id");
+                        } else if (tag === "a" && name === "href") {
+                            if (isSafeHref(value)) {
+                                child.setAttribute("href", value.trim());
+                                if (/^https?:\/\//i.test(value.trim())) {
+                                    child.setAttribute("target", "_blank");
+                                    child.setAttribute("rel", "noopener noreferrer");
+                                }
+                            } else {
+                                child.removeAttribute("href");
+                            }
+                        } else if (tag === "img" && name === "src") {
+                            if (isSafeImageSrc(value)) {
+                                child.setAttribute("src", value.trim());
+                            } else {
+                                child.removeAttribute("src");
+                            }
+                        } else if (tag === "input") {
+                            if (name === "type" && value.toLowerCase() === "checkbox") {
+                                child.setAttribute("type", "checkbox");
+                            } else if (name === "checked" || name === "disabled") {
+                                child.setAttribute(name, "");
+                            } else {
+                                child.removeAttribute(attr.name);
+                            }
+                        } else if (
+                            name === "alt" ||
+                            name === "title" ||
+                            name === "colspan" ||
+                            name === "rowspan" ||
+                            name === "align" ||
+                            name === "start" ||
+                            (tag === "details" && name === "open")
+                        ) {
+                            // Keep safe formatting attribute
+                        } else {
+                            child.removeAttribute(attr.name);
+                        }
+                    }
+
+                    if (tag === "input") {
+                        if ((child.getAttribute("type") || "").toLowerCase() !== "checkbox") {
+                            child.remove();
+                            continue;
+                        }
+                        child.setAttribute("disabled", "");
+                    }
+
+                    cleanNode(child);
+                }
+            };
+
+            cleanNode(tpl.content);
+            return tpl.innerHTML;
+        }
+
+        // Fallback sanitizer for non-DOM environments (e.g. Node tests)
+        return html
+            .replace(/<(script|style|iframe|object|embed|svg|math|form|meta|link|base)\b[^>]*>[\s\S]*?<\/\1>/gi, "")
+            .replace(/<(script|style|iframe|object|embed|meta|link|base)\b[^>]*\/?>/gi, "")
+            .replace(/\s+on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, "")
+            .replace(/\b(href|src)\s*=\s*(?:"\s*javascript:[^"]*"|'\s*javascript:[^']*')/gi, "");
+    }
+
     function convert(mdContent, options = {}) {
         const { customTitle = "", uploadedFilename = "" } = options;
         const { title, body } = extractTitleAndBody(mdContent, customTitle, uploadedFilename);
@@ -203,7 +354,8 @@
             ? global.marked.parse(protectedMd, { gfm: true, breaks: false })
             : `<p>${escapeHtml(protectedMd, false)}</p>`;
 
-        const sectionedHtml = buildSectionsHtml(rawHtml);
+        const safeHtml = sanitizeHtml(rawHtml);
+        const sectionedHtml = buildSectionsHtml(safeHtml);
         const bodyHtml = restoreMath(sectionedHtml, mathStore);
 
         const trimmedSrc = String(mdContent || "").trim();
@@ -228,6 +380,7 @@
         escapeHtml,
         extractTitleAndBody,
         protectMath,
+        sanitizeHtml,
         buildSectionsHtml,
         restoreMath
     };

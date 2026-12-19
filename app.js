@@ -296,11 +296,24 @@
             });
         });
 
+        async function sleepWithCountdown(activeBtn, totalSeconds) {
+            for (let rem = totalSeconds; rem > 0; rem -= 1) {
+                activeBtn.innerHTML = `<span class="btn-spinner" aria-hidden="true"></span><span>Wait ${rem}s...</span>`;
+                await new Promise((resolve) => setTimeout(resolve, 1000));
+            }
+        }
+
         async function exportPdfNow(mode) {
             if (state.exportingPdf) return;
             const result = convertNow();
             const activeBtn = mode === "mobile" ? btnMobilePdf : btnDesktopPdf;
             const originalHtml = activeBtn.innerHTML;
+            const pdfPayload = {
+                title: result.title,
+                bodyHtml: result.bodyHtml,
+                theme: state.theme,
+                mode
+            };
 
             state.exportingPdf = true;
             btnDesktopPdf.disabled = true;
@@ -309,27 +322,33 @@
             activeBtn.innerHTML = `<span class="btn-spinner" aria-hidden="true"></span><span>Generating...</span>`;
 
             try {
-                await window.MathMDExporter.downloadPdfViaCloud({
-                    title: result.title,
-                    bodyHtml: result.bodyHtml,
-                    theme: state.theme,
-                    mode
-                });
+                try {
+                    await window.MathMDExporter.downloadPdfViaCloud(pdfPayload);
+                } catch (firstErr) {
+                    if (firstErr && firstErr.status === 429) {
+                        const waitSec = Math.min(22, Math.max(12, Number(firstErr.retryAfter) || 15));
+                        showToast(
+                            `Cloud PDF cooling down (free limit) — retrying in ${waitSec}s...`,
+                            "warn",
+                            (waitSec + 2) * 1000
+                        );
+                        await sleepWithCountdown(activeBtn, waitSec);
+                        activeBtn.innerHTML = `<span class="btn-spinner" aria-hidden="true"></span><span>Generating...</span>`;
+                        await window.MathMDExporter.downloadPdfViaCloud(pdfPayload);
+                    } else {
+                        throw firstErr;
+                    }
+                }
                 showToast(
                     mode === "mobile" ? "Mobile PDF downloaded!" : "Desktop A4 PDF downloaded!",
                     "success"
                 );
             } catch (err) {
                 const msg = err && err.status === 429
-                    ? "Cloud PDF limit reached — opening browser Print instead."
+                    ? "Daily cloud PDF limit reached — opening browser Print instead."
                     : "Cloud PDF unavailable — opening browser Print instead.";
                 showToast(msg, "warn", 4500);
-                window.MathMDExporter.printPdf({
-                    title: result.title,
-                    bodyHtml: result.bodyHtml,
-                    theme: state.theme,
-                    mode
-                });
+                window.MathMDExporter.printPdf(pdfPayload);
             } finally {
                 activeBtn.innerHTML = originalHtml;
                 activeBtn.classList.remove("is-loading");
