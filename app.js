@@ -33,6 +33,7 @@
         const mdEditor = document.getElementById("md-editor");
         const docTitleInput = document.getElementById("doc-title-input");
         const fileInput = document.getElementById("file-input");
+        const btnPaste = document.getElementById("btn-paste");
         const btnUpload = document.getElementById("btn-upload");
         const btnSample = document.getElementById("btn-sample");
         const btnClear = document.getElementById("btn-clear");
@@ -131,6 +132,19 @@
             return result;
         }
 
+        window.addEventListener("message", (event) => {
+            if (event.source !== previewFrame.contentWindow) return;
+            if (!event.data || event.data.type !== "mathmd:ready") return;
+            state.previewReady = true;
+            if (state.queuedPayload && previewFrame.contentWindow) {
+                previewFrame.contentWindow.postMessage(
+                    { type: "mathmd:update", ...state.queuedPayload },
+                    "*"
+                );
+                state.queuedPayload = null;
+            }
+        });
+
         function pushToPreview(result) {
             const payload = {
                 title: result.title,
@@ -141,13 +155,6 @@
             if (!previewFrame.dataset.initialized) {
                 previewFrame.dataset.initialized = "1";
                 const baseHref = new URL("./", window.location.href).href;
-                previewFrame.onload = () => {
-                    state.previewReady = true;
-                    if (state.queuedPayload && previewFrame.contentWindow && previewFrame.contentWindow.__updateDocument) {
-                        previewFrame.contentWindow.__updateDocument(state.queuedPayload);
-                        state.queuedPayload = null;
-                    }
-                };
                 previewFrame.srcdoc = window.MathMDExporter.buildArchiveDocument({
                     title: payload.title,
                     bodyHtml: payload.bodyHtml,
@@ -158,8 +165,11 @@
                 return;
             }
 
-            if (state.previewReady && previewFrame.contentWindow && typeof previewFrame.contentWindow.__updateDocument === "function") {
-                previewFrame.contentWindow.__updateDocument(payload);
+            if (state.previewReady && previewFrame.contentWindow) {
+                previewFrame.contentWindow.postMessage(
+                    { type: "mathmd:update", ...payload },
+                    "*"
+                );
             } else {
                 state.queuedPayload = payload;
             }
@@ -173,7 +183,8 @@
         let debounceTimer = null;
         function scheduleRefresh() {
             clearTimeout(debounceTimer);
-            debounceTimer = setTimeout(refreshPreview, 120);
+            const delay = state.markdown.length > 20000 ? 320 : 150;
+            debounceTimer = setTimeout(refreshPreview, delay);
         }
 
         mdEditor.addEventListener("input", () => {
@@ -264,7 +275,46 @@
             if (file) loadFileObject(file);
         });
 
+        function hasUnsavedCustomNotes() {
+            const current = state.markdown.trim();
+            if (!current) return false;
+            const sample = (window.MATHMD_SAMPLE || "").trim();
+            return current !== sample;
+        }
+
+        if (btnPaste) {
+            btnPaste.addEventListener("click", async () => {
+                if (!navigator.clipboard || typeof navigator.clipboard.readText !== "function") {
+                    mdEditor.focus();
+                    showToast("Tap inside the editor and press Paste.", "warn");
+                    return;
+                }
+                try {
+                    const clipText = await navigator.clipboard.readText();
+                    if (!clipText || !clipText.trim()) {
+                        showToast("Clipboard is empty.", "warn");
+                        return;
+                    }
+                    if (hasUnsavedCustomNotes() && !window.confirm("Replace your current notes with clipboard content?")) {
+                        return;
+                    }
+                    state.markdown = clipText;
+                    state.uploadedFilename = "";
+                    mdEditor.value = clipText;
+                    writeStorage(STORAGE_KEYS.draft, state.markdown);
+                    refreshPreview();
+                    showToast("Pasted from clipboard!", "success", 2200);
+                } catch (_) {
+                    mdEditor.focus();
+                    showToast("Browser blocked clipboard read — tap editor and paste manually.", "warn");
+                }
+            });
+        }
+
         btnSample.addEventListener("click", () => {
+            if (hasUnsavedCustomNotes() && !window.confirm("Replace your current notes with the sample note?")) {
+                return;
+            }
             state.markdown = window.MATHMD_SAMPLE || "";
             state.uploadedFilename = "";
             state.customTitle = "";
@@ -276,6 +326,9 @@
         });
 
         btnClear.addEventListener("click", () => {
+            if (hasUnsavedCustomNotes() && !window.confirm("Clear your current notes? This cannot be undone.")) {
+                return;
+            }
             state.markdown = "";
             state.uploadedFilename = "";
             state.customTitle = "";
@@ -325,8 +378,10 @@
                 try {
                     await window.MathMDExporter.downloadPdfViaCloud(pdfPayload);
                 } catch (firstErr) {
-                    if (firstErr && firstErr.status === 429) {
-                        const waitSec = Math.min(22, Math.max(12, Number(firstErr.retryAfter) || 15));
+                    if (firstErr && firstErr.status === 429 && !firstErr.isDailyLimit) {
+                        const baseWait = Number(firstErr.retryAfter) || 14;
+                        const jitter = Math.floor(Math.random() * 4);
+                        const waitSec = Math.min(22, Math.max(12, baseWait + jitter));
                         showToast(
                             `Cloud PDF cooling down (free limit) — retrying in ${waitSec}s...`,
                             "warn",

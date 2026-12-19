@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>MathMD Studio — AI &amp; Math Markdown to HTML/PDF</title>
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238ab4f8' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolygon points='12 2 2 7 12 12 22 7 12 2'/%3E%3Cpolyline points='2 17 12 22 22 17'/%3E%3Cpolyline points='2 12 12 17 22 12'/%3E%3C/svg%3E">
-    <link rel="stylesheet" href="styles.css?v=2">
+    <link rel="stylesheet" href="styles.css?v=3">
 </head>
 <body>
     <div class="studio-shell">
@@ -21,7 +21,7 @@
                 <div class="brand-text">
                     <div class="brand-title-row">
                         <h1 class="brand-title">MathMD Studio</h1>
-                        <span class="privacy-badge">Local HTML &bull; 1-Click PDF</span>
+                        <span class="privacy-badge" title="HTML stays 100% on your device; Cloud PDF converts via Cloudflare and is not stored.">HTML Local &bull; Cloud PDF</span>
                     </div>
                     <p class="brand-subtitle">AI &amp; Math Markdown to Responsive HTML, Desktop A4 PDF &amp; Mobile Phone PDF</p>
                 </div>
@@ -73,6 +73,7 @@
                         >
                         <div class="tool-btn-group">
                             <input type="file" id="file-input" accept=".md,.markdown,.txt,text/markdown,text/plain" hidden>
+                            <button type="button" class="btn btn-ghost" id="btn-paste" title="Paste Markdown from clipboard">Paste</button>
                             <button type="button" class="btn btn-ghost" id="btn-upload">Upload .md/.txt</button>
                             <button type="button" class="btn btn-ghost" id="btn-sample">Load Sample</button>
                             <button type="button" class="btn btn-ghost btn-danger-ghost" id="btn-clear">Clear</button>
@@ -80,7 +81,7 @@
                     </div>
                     <div class="toolbar-meta">
                         <span class="stats-badge" id="stats-badge">0 words &middot; 0 math &middot; 0 tables</span>
-                        <span class="autosave-hint">Draft auto-saved locally</span>
+                        <span class="autosave-hint">Tip: Use Copy icon under AI replies &bull; PDF uses Cloudflare</span>
                     </div>
                 </div>
 
@@ -143,7 +144,12 @@
                             <span class="phone-notch">Phone Preview &bull; 390px</span>
                             <span class="phone-battery">5G</span>
                         </div>
-                        <iframe id="preview-frame" class="preview-frame" title="Live MathMD Preview"></iframe>
+                        <iframe
+                            id="preview-frame"
+                            class="preview-frame"
+                            sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox"
+                            title="Live MathMD Preview"
+                        ></iframe>
                     </div>
                 </div>
             </section>
@@ -153,9 +159,9 @@
     <div class="studio-toast" id="studio-toast" role="status" aria-live="polite" hidden></div>
 
     <script src="vendor/marked/marked.min.js"></script>
-    <script src="sample-note.js?v=2"></script>
-    <script src="converter.js?v=2"></script>
-    <script src="exporter.js?v=2"></script>
-    <script src="app.js?v=2"></script>
+    <script src="sample-note.js?v=3"></script>
+    <script src="converter.js?v=3"></script>
+    <script src="exporter.js?v=3"></script>
+    <script src="app.js?v=3"></script>
 </body>
 </html>

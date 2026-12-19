@@ -2,7 +2,9 @@
     "use strict";
 
     const KATEX_CDN_CSS = "https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css";
+    const KATEX_CDN_CSS_SRI = "sha384-nB0miv6/jRmo5UMMR1wu3Gz6NLsoTkbqJghGIsx//Rlm+ZU03BU6SQNC66uf4l5+";
     const KATEX_CDN_JS = "https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js";
+    const KATEX_CDN_JS_SRI = "sha384-7zkQWkzuo3B5mTepMUcHkMB5jZaolc2xDwL6VFqjFALcbeS9Ggm/Yr2r3Dy4lfFg";
     const PDF_WORKER_URL = "https://delicate-mud-7800.nanurag441.workers.dev/pdf";
 
     function escapeAttr(str) {
@@ -20,21 +22,33 @@
             .replace(/>/g, "&gt;");
     }
 
-    function slugifyFilename(title) {
+    function slugifyStem(title) {
         const slug = String(title || "")
+            .normalize("NFC")
+            .trim()
             .toLowerCase()
-            .replace(/[^a-z0-9]+/g, "-")
-            .replace(/^-+|-+$/g, "");
-        return (slug || "mathmd-notes") + ".html";
+            .replace(/[^\p{L}\p{N}\p{M}]+/gu, "-")
+            .replace(/^-+|-+$/g, "")
+            .slice(0, 80);
+        return slug || "mathmd-notes";
+    }
+
+    function slugifyFilename(title) {
+        return slugifyStem(title) + ".html";
     }
 
     function slugifyPdfFilename(title, mode) {
-        const slug = String(title || "")
-            .toLowerCase()
-            .replace(/[^a-z0-9]+/g, "-")
-            .replace(/^-+|-+$/g, "");
-        const base = slug || "mathmd-notes";
+        const base = slugifyStem(title);
         return mode === "mobile" ? `${base}_mobile.pdf` : `${base}.pdf`;
+    }
+
+    function getOriginFromHref(href) {
+        try {
+            const origin = new URL(href).origin;
+            return origin && origin !== "null" ? origin : "";
+        } catch (_) {
+            return "";
+        }
     }
 
     // Shared document CSS used by both the Responsive HTML Archive and Print PDF templates
@@ -922,7 +936,9 @@
                 katex.render(tex, el, {
                     displayMode: el.classList.contains("math-block"),
                     throwOnError: false,
-                    strict: false
+                    strict: false,
+                    maxSize: 20,
+                    maxExpand: 500
                 });
                 el.dataset.rendered = "1";
             });
@@ -976,15 +992,26 @@
         } = options;
 
         const isLocal = assetMode === "local";
-        const katexCss = isLocal ? "vendor/katex/katex.min.css" : KATEX_CDN_CSS;
-        const katexJs = isLocal ? "vendor/katex/katex.min.js" : KATEX_CDN_JS;
+        const katexCssTag = isLocal
+            ? `<link rel="stylesheet" href="vendor/katex/katex.min.css">`
+            : `<link rel="stylesheet" href="${escapeAttr(KATEX_CDN_CSS)}" integrity="${KATEX_CDN_CSS_SRI}" crossorigin="anonymous">`;
+        const katexJsTag = isLocal
+            ? `<script src="vendor/katex/katex.min.js"><\/script>`
+            : `<script src="${escapeAttr(KATEX_CDN_JS)}" integrity="${KATEX_CDN_JS_SRI}" crossorigin="anonymous"><\/script>`;
         const baseTag = isLocal && baseHref ? `<base href="${escapeAttr(baseHref)}">\n    ` : "";
+        const baseOrigin = isLocal && baseHref ? getOriginFromHref(baseHref) : "";
+        const cspContent = isLocal
+            ? (baseOrigin
+                ? `default-src 'none'; style-src 'unsafe-inline' ${baseOrigin}; font-src ${baseOrigin} data:; script-src 'unsafe-inline' ${baseOrigin}; img-src https: http: data:; object-src 'none'; base-uri ${baseOrigin}; form-action 'none';`
+                : `default-src 'none'; style-src 'unsafe-inline' 'self'; font-src 'self' data:; script-src 'unsafe-inline' 'self'; img-src https: http: data:; object-src 'none'; form-action 'none';`)
+            : `default-src 'none'; style-src 'unsafe-inline' https://cdn.jsdelivr.net; font-src https://cdn.jsdelivr.net data:; script-src 'unsafe-inline' https://cdn.jsdelivr.net; img-src https: http: data:; object-src 'none'; base-uri 'none'; form-action 'none';`;
         const bodyClass = theme === "light" ? "theme-light" : "";
-        const badgeScope = isLocal ? "Live Preview" : "Offline";
+        const badgeScope = isLocal ? "Live Preview" : "Standalone HTML";
 
         const liveUpdateScript = isLocal ? `
-            window.__updateDocument = function (payload) {
-                if (!payload) return;
+            window.addEventListener("message", (event) => {
+                const payload = event.data;
+                if (!payload || payload.type !== "mathmd:update") return;
                 if (typeof payload.title === "string") {
                     document.title = payload.title;
                     const docTitleEl = document.getElementById("doc-title");
@@ -999,7 +1026,10 @@
                     rebuildDocument({ preserveSearch: true });
                     window.scrollTo(0, prevScroll);
                 }
-            };
+            });
+            if (window.parent && window.parent !== window) {
+                window.parent.postMessage({ type: "mathmd:ready" }, "*");
+            }
         ` : "";
 
         return `<!DOCTYPE html>
@@ -1007,8 +1037,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Content-Security-Policy" content="${escapeAttr(cspContent)}">
     ${baseTag}<title>${escapeHtmlText(title)}</title>
-    <link rel="stylesheet" href="${escapeAttr(katexCss)}">
+    ${katexCssTag}
     <style>${BASE_SHARED_CSS}${ARCHIVE_DRAWER_AND_RESPONSIVE_CSS}</style>
 </head>
 <body class="${bodyClass}">
@@ -1089,7 +1120,7 @@
         </main>
     </div>
 
-    <script src="${escapeAttr(katexJs)}"><\/script>
+    ${katexJsTag}
     <script>
         ${SHARED_RUNTIME_JS}
 
@@ -1516,8 +1547,12 @@
         if (isLight) bodyClasses.push("theme-light");
         const editionBadge = isMobile ? "Mobile PDF" : "A4 PDF";
         const baseTag = !useCdn && baseHref ? `<base href="${escapeAttr(baseHref)}">\n    ` : "";
-        const katexCss = useCdn ? KATEX_CDN_CSS : "vendor/katex/katex.min.css";
-        const katexJs = useCdn ? KATEX_CDN_JS : "vendor/katex/katex.min.js";
+        const katexCssTag = useCdn
+            ? `<link rel="stylesheet" href="${escapeAttr(KATEX_CDN_CSS)}" integrity="${KATEX_CDN_CSS_SRI}" crossorigin="anonymous">`
+            : `<link rel="stylesheet" href="vendor/katex/katex.min.css">`;
+        const katexJsTag = useCdn
+            ? `<script src="${escapeAttr(KATEX_CDN_JS)}" integrity="${KATEX_CDN_JS_SRI}" crossorigin="anonymous"><\/script>`
+            : `<script src="vendor/katex/katex.min.js"><\/script>`;
 
         return `<!DOCTYPE html>
 <!-- mathmd-pdf-payload -->
@@ -1526,7 +1561,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     ${baseTag}<title>${escapeHtmlText(title)}</title>
-    <link rel="stylesheet" href="${escapeAttr(katexCss)}">
+    ${katexCssTag}
     <style>${BASE_SHARED_CSS}${DESKTOP_PRINT_DARK_CSS}${extraStyles.join("\n")}</style>
 </head>
 <body class="${bodyClasses.join(" ")}">
@@ -1546,7 +1581,7 @@
         </main>
     </div>
 
-    <script src="${escapeAttr(katexJs)}"><\/script>
+    ${katexJsTag}
     <script>
         ${SHARED_RUNTIME_JS}
 
@@ -1749,14 +1784,18 @@
         const contentType = response.headers.get("Content-Type") || "";
         if (!response.ok || !contentType.includes("application/pdf")) {
             let errMessage = "Cloud PDF service unavailable.";
+            let errDetail = "";
             try {
                 const errJson = await response.json();
                 if (errJson && errJson.error) errMessage = errJson.error;
+                if (errJson && errJson.detail) errDetail = String(errJson.detail);
             } catch (_) {
                 // Keep generic error message
             }
             const err = new Error(errMessage);
             err.status = response.status;
+            err.detail = errDetail;
+            err.isDailyLimit = /for today|daily|time limit exceeded/i.test(`${errMessage} ${errDetail}`);
             const retryHeader = Number(response.headers.get("Retry-After") || "0");
             if (Number.isFinite(retryHeader) && retryHeader > 0) {
                 err.retryAfter = Math.ceil(retryHeader);
