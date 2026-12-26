@@ -475,6 +475,305 @@
         }
     }
 
+    const ALERT_LABELS = {
+        note: "Note",
+        tip: "Tip",
+        important: "Important",
+        warning: "Warning",
+        caution: "Caution"
+    };
+
+    function applyAlertCalloutsInDom(root, doc) {
+        const markerRe = /^\s*\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\](?:[ \t]*\r?\n|[ \t]+|$)/i;
+        root.querySelectorAll("blockquote").forEach((bq) => {
+            const firstEl = bq.firstElementChild;
+            if (!firstEl || firstEl.tagName.toLowerCase() !== "p") return;
+            const firstNode = firstEl.firstChild;
+            if (!firstNode || firstNode.nodeType !== 3) return;
+            const match = firstNode.nodeValue.match(markerRe);
+            if (!match) return;
+
+            const type = match[1].toLowerCase();
+            const label = ALERT_LABELS[type];
+            if (!label) return;
+
+            bq.classList.add("md-alert", `md-alert-${type}`);
+            bq.setAttribute("data-alert", type);
+
+            const remainder = firstNode.nodeValue.slice(match[0].length);
+            if (remainder) {
+                firstNode.nodeValue = remainder;
+            } else {
+                firstNode.remove();
+                if (firstEl.firstChild && firstEl.firstChild.nodeType === 1 && firstEl.firstChild.tagName.toLowerCase() === "br") {
+                    firstEl.firstChild.remove();
+                }
+            }
+
+            if (!firstEl.textContent.trim() && firstEl.children.length === 0) {
+                firstEl.remove();
+            }
+
+            const titleP = doc.createElement("p");
+            titleP.className = "md-alert-title";
+            titleP.textContent = label;
+            bq.insertBefore(titleP, bq.firstChild);
+        });
+    }
+
+    function applyMermaidBlocksInDom(root, doc) {
+        let count = 0;
+        root.querySelectorAll("pre").forEach((pre) => {
+            const code = pre.querySelector(":scope > code");
+            if (!code) return;
+            const cls = (code.getAttribute("class") || "").toLowerCase();
+            if (!/\blanguage-mermaid\b/.test(cls)) return;
+            const src = (code.textContent || "").trim();
+            if (!src) return;
+            const box = doc.createElement("div");
+            box.className = "mermaid-diagram";
+            box.setAttribute("data-mermaid", "1");
+            box.textContent = src;
+            pre.replaceWith(box);
+            count += 1;
+        });
+        return count;
+    }
+
+    function detectPlainTextIssue(mdContent, stats) {
+        const src = String(mdContent || "").trim();
+        if (!src || src.length < 40) return { likelyPlainText: false, reason: "" };
+
+        // Strip fenced code blocks, inline code, and valid math delimiters before scanning
+        let stripped = src
+            .replace(/```[\s\S]*?```/g, " ")
+            .replace(/~~~[\s\S]*?~~~/g, " ")
+            .replace(/`[^`\n]+`/g, " ")
+            .replace(/\$\$[\s\S]*?\$\$/g, " ")
+            .replace(/\\\[[\s\S]*?\\\]/g, " ")
+            .replace(/\\\([\s\S]*?\\\)/g, " ")
+            .replace(/(?<!\\)\$(?!\$)[^\n$]+?(?<!\\)\$(?!\$)/g, " ");
+
+        const bareLatexRe = /\\(?:alpha|beta|gamma|delta|theta|lambda|mu|pi|omega|phi|psi|sigma|rho|epsilon|Delta|Sigma|Omega|sum|int|prod|frac|sqrt|sin|cos|tan|cot|sec|csc|log|ln|lim|infty|cdot|times|pm|mp|leq|le|geq|ge|neq|ne|equiv|pmod|vec|hat|bar|dot|ddot|boxed|left|right|text|mathbf|mathbb|partial|nabla|forall|exists|subset|cup|cap|rightarrow|Rightarrow|iff|approx|propto)\b/;
+        const hasBareLatex = bareLatexRe.test(stripped);
+        const hasBarePowerEq = stats.mathCount === 0 &&
+            /(?:\b[a-zA-Z]\s*=\s*[^.\n]{0,24}[a-zA-Z0-9]\^(?:\d|\{[^}]+\})|\b[xyzuvw]\^[2-9]\b)/.test(stripped);
+        const hasHeadings = /^\s*#{1,6}\s+\S/m.test(src);
+
+        if (hasBareLatex) {
+            return {
+                likelyPlainText: true,
+                reason: "Found raw LaTeX (like \\alpha, \\frac, or \\sin) without $ delimiters — use \"Copy as Markdown\" instead of \"Copy as text\"."
+            };
+        }
+        if (hasBarePowerEq && !hasHeadings) {
+            return {
+                likelyPlainText: true,
+                reason: "Looks like plain text without Markdown headings or $ math delimiters — use \"Copy as Markdown\" from ChatGPT, Gemini, or AI Studio."
+            };
+        }
+        if (src.length > 450 && !hasHeadings && stats.mathCount === 0 && !/\*\*[^*\n]+\*\*/.test(src) && /[a-zA-Z]\^\d|\b(?:Theorem|Example|Proof|Step\s+\d|Day\s+\d)\b/i.test(stripped)) {
+            return {
+                likelyPlainText: true,
+                reason: "No Markdown headings or bold formatting detected — if you copied from an AI chat, use \"Copy as Markdown\"."
+            };
+        }
+        return { likelyPlainText: false, reason: "" };
+    }
+
+    function htmlToMarkdown(htmlString) {
+        const raw = String(htmlString || "").trim();
+        if (!raw || !global.document || typeof global.document.createElement !== "function") {
+            return "";
+        }
+
+        const doc = global.document;
+        const tpl = doc.createElement("template");
+        tpl.innerHTML = raw;
+
+        // Strip non-content elements (scripts, styles, copy buttons, UI chrome)
+        tpl.content.querySelectorAll("script:not([type^='math/']), style, noscript, svg, button, input, select, textarea").forEach((el) => el.remove());
+
+        const extractTex = (el) => {
+            const ann = el.querySelector('annotation[encoding="application/x-tex"], annotation');
+            if (ann && ann.textContent.trim()) return ann.textContent.trim();
+            const attrTex = el.getAttribute("data-math") || el.getAttribute("data-tex") || el.getAttribute("data-latex");
+            if (attrTex && attrTex.trim()) return attrTex.trim();
+            const mathScript = el.querySelector('script[type^="math/"]');
+            if (mathScript && mathScript.textContent.trim()) return mathScript.textContent.trim();
+            return "";
+        };
+
+        const renderTable = (tableEl) => {
+            const rows = [];
+            const trNodes = Array.from(tableEl.querySelectorAll("tr"));
+            for (const tr of trNodes) {
+                const cells = Array.from(tr.querySelectorAll(":scope > th, :scope > td")).map((cell) => {
+                    return walkChildren(cell, 0)
+                        .replace(/\r?\n+/g, " ")
+                        .replace(/\s+/g, " ")
+                        .trim()
+                        .replace(/(?<!\\)\|/g, "\\|");
+                });
+                if (cells.length > 0) rows.push(cells);
+            }
+            if (rows.length === 0) return "";
+            const colCount = Math.max(...rows.map((r) => r.length));
+            const padRow = (r) => {
+                const copy = r.slice();
+                while (copy.length < colCount) copy.push("");
+                return `| ${copy.join(" | ")} |`;
+            };
+            const header = padRow(rows[0]);
+            const sep = `| ${Array(colCount).fill("---").join(" | ")} |`;
+            const body = rows.slice(1).map(padRow);
+            return `\n\n${[header, sep, ...body].join("\n")}\n\n`;
+        };
+
+        const walkChildren = (node, listDepth) => {
+            let out = "";
+            for (const child of node.childNodes) {
+                out += walkNode(child, listDepth);
+            }
+            return out;
+        };
+
+        const walkNode = (node, listDepth) => {
+            if (node.nodeType === 3) {
+                return node.nodeValue || "";
+            }
+            if (node.nodeType !== 1) return "";
+
+            const tag = node.tagName.toLowerCase();
+            const cls = (node.getAttribute("class") || "").toLowerCase();
+
+            // KaTeX / MathJax / Gemini math elements
+            if (
+                cls.includes("katex-display") ||
+                cls.includes("math-display") ||
+                cls.includes("katex") ||
+                cls.includes("math-inline") ||
+                tag === "mjx-container" ||
+                node.hasAttribute("data-math") ||
+                node.hasAttribute("data-tex") ||
+                (tag === "script" && (node.getAttribute("type") || "").startsWith("math/"))
+            ) {
+                const tex = extractTex(node);
+                if (tex) {
+                    const isBlock =
+                        cls.includes("katex-display") ||
+                        cls.includes("math-display") ||
+                        node.getAttribute("display") === "true" ||
+                        ((node.getAttribute("type") || "").includes("mode=display")) ||
+                        Boolean(node.closest && node.closest(".katex-display, .math-display"));
+                    return isBlock ? `\n\n$$\n${tex}\n$$\n\n` : `$${tex}$`;
+                }
+            }
+
+            if (tag === "br") return "\n";
+            if (tag === "hr") return "\n\n---\n\n";
+
+            if (/^h[1-6]$/.test(tag)) {
+                const level = Number(tag[1]);
+                const inner = walkChildren(node, listDepth).replace(/\s+/g, " ").trim();
+                return inner ? `\n\n${"#".repeat(level)} ${inner}\n\n` : "";
+            }
+
+            if (tag === "strong" || tag === "b") {
+                const inner = walkChildren(node, listDepth).trim();
+                return inner ? `**${inner}**` : "";
+            }
+
+            if (tag === "em" || tag === "i") {
+                const inner = walkChildren(node, listDepth).trim();
+                return inner ? `*${inner}*` : "";
+            }
+
+            if (tag === "del" || tag === "s") {
+                const inner = walkChildren(node, listDepth).trim();
+                return inner ? `~~${inner}~~` : "";
+            }
+
+            if (tag === "pre") {
+                const codeEl = node.querySelector("code");
+                const rawCode = (codeEl ? codeEl.textContent : node.textContent) || "";
+                let lang = "";
+                if (codeEl) {
+                    const m = (codeEl.getAttribute("class") || "").match(/language-([a-zA-Z0-9_-]+)/i);
+                    if (m) lang = m[1].toLowerCase();
+                }
+                return `\n\n\`\`\`${lang}\n${rawCode.replace(/\n$/, "")}\n\`\`\`\n\n`;
+            }
+
+            if (tag === "code") {
+                const txt = node.textContent || "";
+                if (!txt) return "";
+                const tick = txt.includes("`") ? "``" : "`";
+                return `${tick}${txt}${tick}`;
+            }
+
+            if (tag === "a") {
+                const href = (node.getAttribute("href") || "").trim();
+                const inner = walkChildren(node, listDepth).trim();
+                if (!inner) return "";
+                if (/^https?:\/\//i.test(href)) {
+                    return `[${inner}](${href})`;
+                }
+                return inner;
+            }
+
+            if (tag === "table") {
+                return renderTable(node);
+            }
+
+            if (tag === "blockquote") {
+                const inner = walkChildren(node, listDepth).trim();
+                if (!inner) return "";
+                const quoted = inner.split("\n").map((line) => (line.trim() ? `> ${line}` : ">")).join("\n");
+                return `\n\n${quoted}\n\n`;
+            }
+
+            if (tag === "ul" || tag === "ol") {
+                const items = Array.from(node.children).filter((c) => c.tagName.toLowerCase() === "li");
+                const indent = "  ".repeat(listDepth);
+                const lines = items.map((li, idx) => {
+                    const marker = tag === "ol" ? `${idx + 1}. ` : "* ";
+                    const parts = [];
+                    let inlineBuf = "";
+                    for (const child of li.childNodes) {
+                        const cTag = child.nodeType === 1 ? child.tagName.toLowerCase() : "";
+                        if (cTag === "ul" || cTag === "ol") {
+                            if (inlineBuf.trim()) {
+                                parts.push(inlineBuf.trim());
+                                inlineBuf = "";
+                            }
+                            parts.push(walkNode(child, listDepth + 1).replace(/^\n+|\n+$/g, ""));
+                        } else {
+                            inlineBuf += walkNode(child, listDepth);
+                        }
+                    }
+                    if (inlineBuf.trim()) parts.push(inlineBuf.trim());
+                    const first = (parts[0] || "").replace(/\n{2,}/g, "\n" + indent + "  ");
+                    const rest = parts.slice(1).join("\n");
+                    return rest ? `${indent}${marker}${first}\n${rest}` : `${indent}${marker}${first}`;
+                });
+                return listDepth === 0 ? `\n\n${lines.join("\n")}\n\n` : `\n${lines.join("\n")}\n`;
+            }
+
+            if (tag === "p") {
+                const inner = walkChildren(node, listDepth).trim();
+                return inner ? `\n\n${inner}\n\n` : "";
+            }
+
+            return walkChildren(node, listDepth);
+        };
+
+        return walkChildren(tpl.content, 0)
+            .replace(/[ \t]+\n/g, "\n")
+            .replace(/\n{3,}/g, "\n\n")
+            .trim();
+    }
+
     function wrapSectionsInDom(root, doc) {
         const container = doc.createElement("div");
         let sectionCounter = 1;
@@ -598,7 +897,8 @@
             return {
                 title,
                 bodyHtml: '<div class="archive-section" id="section-1"><p>Paste Markdown on the left or click <strong>Load Sample</strong> to preview formulas, tables, and study notes.</p></div>',
-                stats: { words: 0, mathCount: 0, tableCount: 0, sectionCount: 0 }
+                stats: { words: 0, mathCount: 0, tableCount: 0, sectionCount: 0, mermaidCount: 0 },
+                warnings: { likelyPlainText: false, reason: "" }
             };
         }
 
@@ -608,33 +908,41 @@
             : `<p>${escapeHtml(protectedMd, true)}</p>`;
 
         let bodyHtml;
+        let mermaidCount = 0;
         if (global.document && typeof global.document.createElement === "function") {
             const doc = global.document;
             const tpl = doc.createElement("template");
             tpl.innerHTML = rawHtml;
             sanitizeDomFragment(tpl.content, doc);
             restoreMathInDom(tpl.content, mathStore, nonce, doc);
+            applyAlertCalloutsInDom(tpl.content, doc);
+            mermaidCount = applyMermaidBlocksInDom(tpl.content, doc);
             bodyHtml = wrapSectionsInDom(tpl.content, doc);
         } else {
             const safeHtml = sanitizeHtmlFallback(rawHtml);
             const sectioned = buildSectionsHtmlFallback(safeHtml);
             bodyHtml = restoreMathFallback(sectioned, mathStore, nonce);
+            mermaidCount = (bodyHtml.match(/class="language-mermaid"/gi) || []).length;
         }
 
         const trimmedSrc = String(mdContent || "").trim();
         const words = trimmedSrc ? trimmedSrc.split(/\s+/).length : 0;
         const tableCount = (bodyHtml.match(/<table\b/gi) || []).length;
         const sectionCount = (bodyHtml.match(/class="archive-section"/g) || []).length;
+        const stats = {
+            words,
+            mathCount: mathStore.length,
+            tableCount,
+            sectionCount,
+            mermaidCount
+        };
+        const warnings = detectPlainTextIssue(mdContent, stats);
 
         return {
             title,
             bodyHtml,
-            stats: {
-                words,
-                mathCount: mathStore.length,
-                tableCount,
-                sectionCount
-            }
+            stats,
+            warnings
         };
     }
 
@@ -642,6 +950,8 @@
         convert,
         escapeHtml,
         extractTitleAndBody,
-        protectMath
+        protectMath,
+        detectPlainTextIssue,
+        htmlToMarkdown
     };
 })(window);

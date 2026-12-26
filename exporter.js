@@ -5,7 +5,16 @@
     const KATEX_CDN_CSS_SRI = "sha384-nB0miv6/jRmo5UMMR1wu3Gz6NLsoTkbqJghGIsx//Rlm+ZU03BU6SQNC66uf4l5+";
     const KATEX_CDN_JS = "https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js";
     const KATEX_CDN_JS_SRI = "sha384-7zkQWkzuo3B5mTepMUcHkMB5jZaolc2xDwL6VFqjFALcbeS9Ggm/Yr2r3Dy4lfFg";
+    const MERMAID_CDN_JS = "https://cdn.jsdelivr.net/npm/mermaid@11.4.1/dist/mermaid.min.js";
+    const MERMAID_CDN_JS_SRI = "sha384-rbtjAdnIQE/aQJGEgXrVUlMibdfTSa4PQju4HDhN3sR2PmaKFzhEafuePsl9H/9I";
+    const DEVANAGARI_FONT_CSS = "https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;600;700&display=swap";
     const PDF_WORKER_URL = "https://delicate-mud-7800.nanurag441.workers.dev/pdf";
+    // Paste your public Cloudflare Turnstile Site Key here once created:
+    const TURNSTILE_SITE_KEY = "0x4AAAAAAHCxWxq1nybM32Gu";
+
+    function hasDevanagari(text) {
+        return /[\u0900-\u097F]/.test(String(text || ""));
+    }
 
     function escapeAttr(str) {
         return String(str)
@@ -79,7 +88,7 @@
             --h4-color: #e8eaed;
             --code-inline-color: #e5c07b;
             --dot-pattern: rgba(255, 255, 255, 0.015);
-            --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans Devanagari", "Helvetica Neue", Arial, sans-serif;
             --font-mono: ui-monospace, SFMono-Regular, SF Pro Mono, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
         }
 
@@ -349,6 +358,72 @@
         .copy-btn:hover { background-color: rgba(128, 128, 128, 0.12); color: var(--text-primary); }
         pre { max-width: 100%; padding: 16px; overflow-x: auto; -webkit-overflow-scrolling: touch; font-family: var(--font-mono); font-size: 13px; line-height: 1.5; color: var(--text-primary); }
         pre code { background: none; padding: 0; color: inherit; word-break: normal; overflow-wrap: normal; }
+
+        /* GitHub-style Alert Callouts */
+        blockquote.md-alert {
+            border-left-width: 4px;
+            border-radius: 0 8px 8px 0;
+            padding: 12px 16px;
+            margin: 16px 0;
+        }
+        blockquote.md-alert > :last-child { margin-bottom: 0; }
+        .md-alert-title {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            font-size: 13px;
+            font-weight: 700;
+            letter-spacing: 0.25px;
+            margin-bottom: 6px !important;
+            line-height: 1.3;
+        }
+        .md-alert-icon { width: 15px; height: 15px; flex-shrink: 0; }
+        blockquote.md-alert-note { border-left-color: #8ab4f8; background-color: rgba(138, 180, 248, 0.09); }
+        blockquote.md-alert-note .md-alert-title { color: #8ab4f8; }
+        blockquote.md-alert-tip { border-left-color: #81c995; background-color: rgba(129, 201, 149, 0.09); }
+        blockquote.md-alert-tip .md-alert-title { color: #81c995; }
+        blockquote.md-alert-important { border-left-color: #c58af9; background-color: rgba(197, 138, 249, 0.09); }
+        blockquote.md-alert-important .md-alert-title { color: #c58af9; }
+        blockquote.md-alert-warning { border-left-color: #fdd663; background-color: rgba(253, 214, 99, 0.09); }
+        blockquote.md-alert-warning .md-alert-title { color: #fdd663; }
+        blockquote.md-alert-caution { border-left-color: #f28b82; background-color: rgba(242, 139, 130, 0.09); }
+        blockquote.md-alert-caution .md-alert-title { color: #f28b82; }
+
+        body.theme-light blockquote.md-alert-note { border-left-color: #1a56db; background-color: #eff6ff; }
+        body.theme-light blockquote.md-alert-note .md-alert-title { color: #1d4ed8; }
+        body.theme-light blockquote.md-alert-tip { border-left-color: #15803d; background-color: #f0fdf4; }
+        body.theme-light blockquote.md-alert-tip .md-alert-title { color: #15803d; }
+        body.theme-light blockquote.md-alert-important { border-left-color: #7e22ce; background-color: #faf5ff; }
+        body.theme-light blockquote.md-alert-important .md-alert-title { color: #7e22ce; }
+        body.theme-light blockquote.md-alert-warning { border-left-color: #b45309; background-color: #fffbeb; }
+        body.theme-light blockquote.md-alert-warning .md-alert-title { color: #b45309; }
+        body.theme-light blockquote.md-alert-caution { border-left-color: #b91c1c; background-color: #fef2f2; }
+        body.theme-light blockquote.md-alert-caution .md-alert-title { color: #b91c1c; }
+
+        /* Mermaid Diagrams */
+        .mermaid-diagram {
+            margin: 16px 0;
+            padding: 14px 16px;
+            background-color: var(--surface-math-block);
+            border: 1px solid var(--border-muted);
+            border-radius: 8px;
+            text-align: center;
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+        }
+        .mermaid-diagram svg {
+            max-width: 100%;
+            height: auto;
+            display: inline-block;
+        }
+        .mermaid-error {
+            text-align: left;
+            font-family: var(--font-mono);
+            font-size: 12px;
+            color: #f28b82;
+            white-space: pre-wrap;
+        }
+        body.theme-light .mermaid-error { color: #b91c1c; }
     `;
 
     const ARCHIVE_DRAWER_AND_RESPONSIVE_CSS = `
@@ -663,6 +738,18 @@
             li { margin-bottom: 4px; }
             strong { color: #f1f3f4 !important; }
             blockquote { border-left: 3px solid #8ab4f8 !important; background-color: rgba(138, 180, 248, 0.06) !important; color: #c4c7c5 !important; break-inside: avoid; page-break-inside: avoid; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+            blockquote.md-alert-note { border-left: 4px solid #8ab4f8 !important; background-color: rgba(138, 180, 248, 0.09) !important; }
+            blockquote.md-alert-note .md-alert-title { color: #8ab4f8 !important; }
+            blockquote.md-alert-tip { border-left: 4px solid #81c995 !important; background-color: rgba(129, 201, 149, 0.09) !important; }
+            blockquote.md-alert-tip .md-alert-title { color: #81c995 !important; }
+            blockquote.md-alert-important { border-left: 4px solid #c58af9 !important; background-color: rgba(197, 138, 249, 0.09) !important; }
+            blockquote.md-alert-important .md-alert-title { color: #c58af9 !important; }
+            blockquote.md-alert-warning { border-left: 4px solid #fdd663 !important; background-color: rgba(253, 214, 99, 0.09) !important; }
+            blockquote.md-alert-warning .md-alert-title { color: #fdd663 !important; }
+            blockquote.md-alert-caution { border-left: 4px solid #f28b82 !important; background-color: rgba(242, 139, 130, 0.09) !important; }
+            blockquote.md-alert-caution .md-alert-title { color: #f28b82 !important; }
+            .mermaid-diagram { break-inside: avoid !important; page-break-inside: avoid !important; overflow: hidden !important; background-color: rgba(255, 255, 255, 0.025) !important; border: 1px solid #2f3032 !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+            .mermaid-diagram svg { max-width: 100% !important; height: auto !important; }
             .table-wrapper { overflow: visible !important; border: none !important; margin: 14px 0 !important; }
             table { width: 100% !important; font-size: 9pt !important; line-height: 1.45 !important; border-collapse: collapse !important; table-layout: auto !important; word-wrap: break-word !important; margin: 14px 0 !important; }
             .table-wrapper table { margin: 0 !important; }
@@ -704,6 +791,17 @@
             tbody th { color: #111111 !important; }
             strong { color: #000000 !important; }
             blockquote { border-left: 3px solid #1a56db !important; background-color: #f6f8fa !important; color: #24292f !important; }
+            blockquote.md-alert-note { border-left: 4px solid #1a56db !important; background-color: #eff6ff !important; }
+            blockquote.md-alert-note .md-alert-title { color: #1d4ed8 !important; }
+            blockquote.md-alert-tip { border-left: 4px solid #15803d !important; background-color: #f0fdf4 !important; }
+            blockquote.md-alert-tip .md-alert-title { color: #15803d !important; }
+            blockquote.md-alert-important { border-left: 4px solid #7e22ce !important; background-color: #faf5ff !important; }
+            blockquote.md-alert-important .md-alert-title { color: #7e22ce !important; }
+            blockquote.md-alert-warning { border-left: 4px solid #b45309 !important; background-color: #fffbeb !important; }
+            blockquote.md-alert-warning .md-alert-title { color: #b45309 !important; }
+            blockquote.md-alert-caution { border-left: 4px solid #b91c1c !important; background-color: #fef2f2 !important; }
+            blockquote.md-alert-caution .md-alert-title { color: #b91c1c !important; }
+            .mermaid-diagram { background-color: #f8fafc !important; border: 1px solid #d0d7de !important; }
             thead th { background-color: #f0f4f9 !important; color: #111111 !important; border-color: #c8d1da !important; }
             th, td { border-color: #d0d7de !important; }
             tbody tr:nth-child(even) { background-color: #f8fafc !important; }
@@ -980,6 +1078,91 @@
                 wrapper.appendChild(pre);
             });
         }
+
+        const ALERT_ICON_SVGS = {
+            note: '<svg class="md-alert-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>',
+            tip: '<svg class="md-alert-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6"></path><path d="M10 22h4"></path><path d="M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"></path></svg>',
+            important: '<svg class="md-alert-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path><line x1="12" y1="7" x2="12" y2="11"></line><line x1="12" y1="14" x2="12.01" y2="14"></line></svg>',
+            warning: '<svg class="md-alert-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>',
+            caution: '<svg class="md-alert-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="7.86 2 16.14 2 22 7.86 22 16.14 16.14 22 7.86 22 2 16.14 2 7.86 7.86 2"></polygon><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>'
+        };
+
+        function decorateAlerts(root) {
+            const scope = root || document;
+            scope.querySelectorAll("blockquote.md-alert").forEach((bq) => {
+                const type = (bq.getAttribute("data-alert") || "").toLowerCase();
+                const titleEl = bq.querySelector(":scope > .md-alert-title");
+                if (!titleEl || titleEl.querySelector(".md-alert-icon")) return;
+                const svg = ALERT_ICON_SVGS[type];
+                if (!svg) return;
+                titleEl.insertAdjacentHTML("afterbegin", svg);
+            });
+        }
+
+        function loadMermaidOnce() {
+            if (window.mermaid) return Promise.resolve(window.mermaid);
+            if (window.__mermaidPromise) return window.__mermaidPromise;
+            window.__mermaidPromise = new Promise((resolve, reject) => {
+                const s = document.createElement("script");
+                s.src = "${MERMAID_CDN_JS}";
+                s.integrity = "${MERMAID_CDN_JS_SRI}";
+                s.crossOrigin = "anonymous";
+                s.onload = () => (window.mermaid ? resolve(window.mermaid) : reject(new Error("Mermaid unavailable")));
+                s.onerror = () => reject(new Error("Failed to load Mermaid"));
+                document.head.appendChild(s);
+            });
+            return window.__mermaidPromise;
+        }
+
+        let mermaidRenderSeq = 0;
+        async function renderMermaidDiagrams(root) {
+            const scope = root || document;
+            const boxes = Array.from(scope.querySelectorAll(".mermaid-diagram"));
+            if (boxes.length === 0) return;
+
+            const isLight = document.body.classList.contains("theme-light");
+            let mermaidLib;
+            try {
+                mermaidLib = await loadMermaidOnce();
+            } catch (_) {
+                boxes.forEach((box) => {
+                    const src = box.dataset.mermaidSrc || box.textContent || "";
+                    box.dataset.mermaidSrc = src;
+                    const pre = document.createElement("pre");
+                    pre.className = "mermaid-error";
+                    pre.textContent = "Mermaid diagram (offline/blocked):\\n" + src;
+                    box.innerHTML = "";
+                    box.appendChild(pre);
+                });
+                return;
+            }
+
+            mermaidLib.initialize({
+                startOnLoad: false,
+                securityLevel: "strict",
+                theme: isLight ? "default" : "dark",
+                fontFamily: "inherit"
+            });
+
+            for (const box of boxes) {
+                const src = box.dataset.mermaidSrc || box.textContent.trim();
+                box.dataset.mermaidSrc = src;
+                if (!src) continue;
+                mermaidRenderSeq += 1;
+                const renderId = "mmd-svg-" + mermaidRenderSeq;
+                try {
+                    const out = await mermaidLib.render(renderId, src);
+                    box.innerHTML = out && out.svg ? out.svg : "";
+                    box.dataset.renderedTheme = isLight ? "light" : "dark";
+                } catch (err) {
+                    const pre = document.createElement("pre");
+                    pre.className = "mermaid-error";
+                    pre.textContent = "Mermaid syntax error:\\n" + src;
+                    box.innerHTML = "";
+                    box.appendChild(pre);
+                }
+            }
+        }
     `;
 
     function buildArchiveDocument(options = {}) {
@@ -1000,11 +1183,15 @@
             : `<script src="${escapeAttr(KATEX_CDN_JS)}" integrity="${KATEX_CDN_JS_SRI}" crossorigin="anonymous"><\/script>`;
         const baseTag = isLocal && baseHref ? `<base href="${escapeAttr(baseHref)}">\n    ` : "";
         const baseOrigin = isLocal && baseHref ? getOriginFromHref(baseHref) : "";
+        const needsDevanagari = hasDevanagari(title + " " + bodyHtml);
+        const fontTag = needsDevanagari
+            ? `<link rel="stylesheet" href="${DEVANAGARI_FONT_CSS}">\n    `
+            : "";
         const cspContent = isLocal
             ? (baseOrigin
-                ? `default-src 'none'; style-src 'unsafe-inline' ${baseOrigin}; font-src ${baseOrigin} data:; script-src 'unsafe-inline' ${baseOrigin}; img-src https: http: data:; object-src 'none'; base-uri ${baseOrigin}; form-action 'none';`
-                : `default-src 'none'; style-src 'unsafe-inline' 'self'; font-src 'self' data:; script-src 'unsafe-inline' 'self'; img-src https: http: data:; object-src 'none'; form-action 'none';`)
-            : `default-src 'none'; style-src 'unsafe-inline' https://cdn.jsdelivr.net; font-src https://cdn.jsdelivr.net data:; script-src 'unsafe-inline' https://cdn.jsdelivr.net; img-src https: http: data:; object-src 'none'; base-uri 'none'; form-action 'none';`;
+                ? `default-src 'none'; style-src 'unsafe-inline' ${baseOrigin} https://fonts.googleapis.com; font-src ${baseOrigin} https://fonts.gstatic.com data:; script-src 'unsafe-inline' ${baseOrigin} https://cdn.jsdelivr.net; img-src https: http: data:; object-src 'none'; base-uri ${baseOrigin}; form-action 'none';`
+                : `default-src 'none'; style-src 'unsafe-inline' 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; script-src 'unsafe-inline' 'self' https://cdn.jsdelivr.net; img-src https: http: data:; object-src 'none'; form-action 'none';`)
+            : `default-src 'none'; style-src 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com; font-src https://cdn.jsdelivr.net https://fonts.gstatic.com data:; script-src 'unsafe-inline' https://cdn.jsdelivr.net; img-src https: http: data:; object-src 'none'; base-uri 'none'; form-action 'none';`;
         const bodyClass = theme === "light" ? "theme-light" : "";
         const badgeScope = isLocal ? "Live Preview" : "Standalone HTML";
 
@@ -1017,14 +1204,19 @@
                     const docTitleEl = document.getElementById("doc-title");
                     if (docTitleEl) docTitleEl.textContent = payload.title;
                 }
+                let themeChanged = false;
                 if (payload.theme === "light" || payload.theme === "dark") {
-                    document.body.classList.toggle("theme-light", payload.theme === "light");
+                    const wantLight = payload.theme === "light";
+                    themeChanged = document.body.classList.contains("theme-light") !== wantLight;
+                    document.body.classList.toggle("theme-light", wantLight);
                 }
                 if (typeof payload.bodyHtml === "string") {
                     const prevScroll = window.scrollY;
                     documentRoot.innerHTML = payload.bodyHtml;
                     rebuildDocument({ preserveSearch: true });
                     window.scrollTo(0, prevScroll);
+                } else if (themeChanged) {
+                    renderMermaidDiagrams(document);
                 }
             });
             if (window.parent && window.parent !== window) {
@@ -1039,7 +1231,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta http-equiv="Content-Security-Policy" content="${escapeAttr(cspContent)}">
     ${baseTag}<title>${escapeHtmlText(title)}</title>
-    ${katexCssTag}
+    ${fontTag}${katexCssTag}
     <style>${BASE_SHARED_CSS}${ARCHIVE_DRAWER_AND_RESPONSIVE_CSS}</style>
 </head>
 <body class="${bodyClass}">
@@ -1485,6 +1677,8 @@
                 prepareTables(document);
                 renderAllMath(document);
                 decorateCodeBlocks(document);
+                decorateAlerts(document);
+                renderMermaidDiagrams(document);
                 fitOverflowingInlineMath();
                 if (document.fonts && document.fonts.ready) {
                     document.fonts.ready.then(() => fitOverflowingInlineMath());
@@ -1547,6 +1741,9 @@
         if (isLight) bodyClasses.push("theme-light");
         const editionBadge = isMobile ? "Mobile PDF" : "A4 PDF";
         const baseTag = !useCdn && baseHref ? `<base href="${escapeAttr(baseHref)}">\n    ` : "";
+        const fontTag = hasDevanagari(title + " " + bodyHtml)
+            ? `<link rel="stylesheet" href="${DEVANAGARI_FONT_CSS}">\n    `
+            : "";
         const katexCssTag = useCdn
             ? `<link rel="stylesheet" href="${escapeAttr(KATEX_CDN_CSS)}" integrity="${KATEX_CDN_CSS_SRI}" crossorigin="anonymous">`
             : `<link rel="stylesheet" href="vendor/katex/katex.min.css">`;
@@ -1561,7 +1758,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     ${baseTag}<title>${escapeHtmlText(title)}</title>
-    ${katexCssTag}
+    ${fontTag}${katexCssTag}
     <style>${BASE_SHARED_CSS}${DESKTOP_PRINT_DARK_CSS}${extraStyles.join("\n")}</style>
 </head>
 <body class="${bodyClasses.join(" ")}">
@@ -1664,12 +1861,16 @@
                     resolve();
                 }));
             };
-            document.addEventListener("DOMContentLoaded", () => {
+            document.addEventListener("DOMContentLoaded", async () => {
                 prepareTables(document);
                 renderAllMath(document);
                 decorateCodeBlocks(document);
+                decorateAlerts(document);
+                setTimeout(markReady, 6000);
+                try {
+                    await renderMermaidDiagrams(document);
+                } catch (_) {}
                 prepareMobilePdfLayout();
-                setTimeout(markReady, 5000);
                 if (document.fonts && document.fonts.ready) {
                     document.fonts.ready.then(markReady, markReady);
                 } else {
@@ -1749,16 +1950,8 @@
         });
     }
 
-    async function downloadPdfViaCloud({ title, bodyHtml, theme, mode, workerUrl = PDF_WORKER_URL }) {
+    async function downloadPdfViaCloud({ title, bodyHtml, theme, mode, turnstileToken = "", workerUrl = PDF_WORKER_URL }) {
         const filename = slugifyPdfFilename(title, mode);
-        const printHtml = buildPrintDocument({
-            title,
-            bodyHtml,
-            theme,
-            mode,
-            assetMode: "cdn"
-        });
-
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), 35000);
 
@@ -1768,12 +1961,15 @@
                 method: "POST",
                 headers: {
                     "Content-Type": "application/json",
-                    "X-MathMD-Client": "web-v1"
+                    "X-MathMD-Client": "web-v2"
                 },
                 body: JSON.stringify({
-                    html: printHtml,
+                    title: String(title || "MathMD Study Notes"),
+                    bodyHtml: String(bodyHtml || ""),
+                    theme: theme === "light" ? "light" : "dark",
                     mode: mode === "mobile" ? "mobile" : "desktop",
-                    filename
+                    filename,
+                    turnstileToken: String(turnstileToken || "")
                 }),
                 signal: controller.signal
             });
@@ -1817,6 +2013,7 @@
 
     global.MathMDExporter = {
         PDF_WORKER_URL,
+        TURNSTILE_SITE_KEY,
         buildArchiveDocument,
         buildPrintDocument,
         downloadHtmlFile,

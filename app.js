@@ -57,6 +57,10 @@
         const btnDesktopPdf = document.getElementById("btn-desktop-pdf");
         const btnMobilePdf = document.getElementById("btn-mobile-pdf");
         const studioToast = document.getElementById("studio-toast");
+        const plaintextWarning = document.getElementById("plaintext-warning");
+        const plaintextWarningText = document.getElementById("plaintext-warning-text");
+        const btnDismissWarning = document.getElementById("btn-dismiss-warning");
+        const turnstileContainer = document.getElementById("turnstile-container");
 
         const savedDraft = readStorage(STORAGE_KEYS.draft, null);
         const state = {
@@ -69,7 +73,8 @@
             lastResult: null,
             previewReady: false,
             queuedPayload: null,
-            exportingPdf: false
+            exportingPdf: false,
+            warningDismissed: false
         };
 
         let toastTimer = null;
@@ -122,6 +127,23 @@
             statsBadge.textContent = `${stats.words} ${wordWord} · ${stats.mathCount} math · ${stats.tableCount} ${tableWord}`;
         }
 
+        function updatePlainTextWarning(warnings) {
+            if (!plaintextWarning || !plaintextWarningText) return;
+            if (warnings && warnings.likelyPlainText && !state.warningDismissed) {
+                plaintextWarningText.textContent = warnings.reason;
+                plaintextWarning.hidden = false;
+            } else {
+                plaintextWarning.hidden = true;
+            }
+        }
+
+        if (btnDismissWarning) {
+            btnDismissWarning.addEventListener("click", () => {
+                state.warningDismissed = true;
+                if (plaintextWarning) plaintextWarning.hidden = true;
+            });
+        }
+
         function convertNow() {
             const result = window.MathMDConverter.convert(state.markdown, {
                 customTitle: state.customTitle,
@@ -129,6 +151,7 @@
             });
             state.lastResult = result;
             updateStats(result.stats);
+            updatePlainTextWarning(result.warnings);
             return result;
         }
 
@@ -187,6 +210,42 @@
             debounceTimer = setTimeout(refreshPreview, delay);
         }
 
+        function shouldConvertRichHtml(html, plain) {
+            if (!html || typeof window.MathMDConverter.htmlToMarkdown !== "function") return false;
+            const looksRich = /katex|annotation[^>]+x-tex|data-math|data-tex|mjx-container|<table\b|<h[1-4]\b|<strong\b|<pre\b/i.test(html);
+            if (!looksRich) return false;
+            // If clipboard plain text already looks like valid Markdown, keep plain text as-is
+            const plainIsMarkdown = /\$\$|\\\[|\\\(|^\s*#{1,6}\s+\S|\*\*[^*\n]+\*\*/m.test(plain || "");
+            return !plainIsMarkdown;
+        }
+
+        mdEditor.addEventListener("paste", (e) => {
+            const cd = e.clipboardData;
+            if (!cd) return;
+            const html = cd.getData("text/html") || "";
+            const plain = cd.getData("text/plain") || "";
+            if (!shouldConvertRichHtml(html, plain)) {
+                state.warningDismissed = false;
+                return;
+            }
+            const converted = window.MathMDConverter.htmlToMarkdown(html);
+            if (!converted || converted.length < 4) return;
+
+            e.preventDefault();
+            const start = mdEditor.selectionStart;
+            const end = mdEditor.selectionEnd;
+            const before = mdEditor.value.slice(0, start);
+            const after = mdEditor.value.slice(end);
+            mdEditor.value = before + converted + after;
+            const nextPos = start + converted.length;
+            mdEditor.setSelectionRange(nextPos, nextPos);
+            state.markdown = mdEditor.value;
+            state.warningDismissed = false;
+            writeStorage(STORAGE_KEYS.draft, state.markdown);
+            refreshPreview();
+            showToast("Converted rich AI paste to Markdown!", "success", 2400);
+        });
+
         mdEditor.addEventListener("input", () => {
             state.markdown = mdEditor.value;
             writeStorage(STORAGE_KEYS.draft, state.markdown);
@@ -241,6 +300,7 @@
             const text = await file.text();
             state.markdown = text;
             state.uploadedFilename = file.name;
+            state.warningDismissed = false;
             mdEditor.value = text;
             writeStorage(STORAGE_KEYS.draft, state.markdown);
             refreshPreview();
@@ -284,26 +344,61 @@
 
         if (btnPaste) {
             btnPaste.addEventListener("click", async () => {
-                if (!navigator.clipboard || typeof navigator.clipboard.readText !== "function") {
+                if (!navigator.clipboard) {
                     mdEditor.focus();
                     showToast("Tap inside the editor and press Paste.", "warn");
                     return;
                 }
                 try {
-                    const clipText = await navigator.clipboard.readText();
-                    if (!clipText || !clipText.trim()) {
+                    let clipText = "";
+                    let clipHtml = "";
+                    if (typeof navigator.clipboard.read === "function") {
+                        try {
+                            const items = await navigator.clipboard.read();
+                            for (const item of items) {
+                                if (!clipHtml && item.types.includes("text/html")) {
+                                    clipHtml = await (await item.getType("text/html")).text();
+                                }
+                                if (!clipText && item.types.includes("text/plain")) {
+                                    clipText = await (await item.getType("text/plain")).text();
+                                }
+                            }
+                        } catch (_) {
+                            // Fall back to readText below
+                        }
+                    }
+                    if (!clipText && typeof navigator.clipboard.readText === "function") {
+                        clipText = await navigator.clipboard.readText();
+                    }
+
+                    let finalMd = clipText;
+                    let convertedFromHtml = false;
+                    if (shouldConvertRichHtml(clipHtml, clipText)) {
+                        const md = window.MathMDConverter.htmlToMarkdown(clipHtml);
+                        if (md && md.length >= 4) {
+                            finalMd = md;
+                            convertedFromHtml = true;
+                        }
+                    }
+
+                    if (!finalMd || !finalMd.trim()) {
                         showToast("Clipboard is empty.", "warn");
                         return;
                     }
                     if (hasUnsavedCustomNotes() && !window.confirm("Replace your current notes with clipboard content?")) {
                         return;
                     }
-                    state.markdown = clipText;
+                    state.markdown = finalMd;
                     state.uploadedFilename = "";
-                    mdEditor.value = clipText;
+                    state.warningDismissed = false;
+                    mdEditor.value = finalMd;
                     writeStorage(STORAGE_KEYS.draft, state.markdown);
                     refreshPreview();
-                    showToast("Pasted from clipboard!", "success", 2200);
+                    showToast(
+                        convertedFromHtml ? "Pasted & converted rich AI chat to Markdown!" : "Pasted from clipboard!",
+                        "success",
+                        2400
+                    );
                 } catch (_) {
                     mdEditor.focus();
                     showToast("Browser blocked clipboard read — tap editor and paste manually.", "warn");
@@ -356,6 +451,69 @@
             }
         }
 
+        let turnstileScriptPromise = null;
+        let turnstileWidgetId = null;
+
+        function loadTurnstileScript() {
+            if (window.turnstile) return Promise.resolve(window.turnstile);
+            if (turnstileScriptPromise) return turnstileScriptPromise;
+            turnstileScriptPromise = new Promise((resolve, reject) => {
+                const s = document.createElement("script");
+                s.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+                s.async = true;
+                s.defer = true;
+                s.onload = () => (window.turnstile ? resolve(window.turnstile) : reject(new Error("Turnstile failed to initialize")));
+                s.onerror = () => reject(new Error("Failed to load Cloudflare Turnstile"));
+                document.head.appendChild(s);
+            });
+            return turnstileScriptPromise;
+        }
+
+        async function getTurnstileToken() {
+            const siteKey = (window.MathMDExporter && window.MathMDExporter.TURNSTILE_SITE_KEY) || "";
+            if (!siteKey) return "";
+            const ts = await loadTurnstileScript();
+            if (!turnstileContainer) return "";
+            turnstileContainer.hidden = false;
+
+            return new Promise((resolve, reject) => {
+                let settled = false;
+                const finish = (err, token) => {
+                    if (settled) return;
+                    settled = true;
+                    turnstileContainer.hidden = true;
+                    if (err) reject(err);
+                    else resolve(token);
+                };
+                const timer = setTimeout(() => finish(new Error("Turnstile verification timed out")), 15000);
+
+                if (turnstileWidgetId !== null) {
+                    try { ts.remove(turnstileWidgetId); } catch (_) {}
+                    turnstileWidgetId = null;
+                }
+                turnstileContainer.innerHTML = "";
+                turnstileWidgetId = ts.render(turnstileContainer, {
+                    sitekey: siteKey,
+                    theme: state.theme === "light" ? "light" : "dark",
+                    execution: "execute",
+                    appearance: "interaction-only",
+                    callback: (token) => {
+                        clearTimeout(timer);
+                        finish(null, token);
+                    },
+                    "error-callback": () => {
+                        clearTimeout(timer);
+                        finish(new Error("Turnstile verification failed"));
+                    },
+                    "expired-callback": () => {
+                        clearTimeout(timer);
+                        finish(new Error("Turnstile token expired"));
+                    }
+                });
+                ts.execute(turnstileWidgetId);
+            });
+        }
+
         async function exportPdfNow(mode) {
             if (state.exportingPdf) return;
             const result = convertNow();
@@ -375,8 +533,16 @@
             activeBtn.innerHTML = `<span class="btn-spinner" aria-hidden="true"></span><span>Generating...</span>`;
 
             try {
+                const attemptCloud = async () => {
+                    const turnstileToken = await getTurnstileToken();
+                    await window.MathMDExporter.downloadPdfViaCloud({
+                        ...pdfPayload,
+                        turnstileToken
+                    });
+                };
+
                 try {
-                    await window.MathMDExporter.downloadPdfViaCloud(pdfPayload);
+                    await attemptCloud();
                 } catch (firstErr) {
                     if (firstErr && firstErr.status === 429 && !firstErr.isDailyLimit) {
                         const baseWait = Number(firstErr.retryAfter) || 14;
@@ -389,7 +555,7 @@
                         );
                         await sleepWithCountdown(activeBtn, waitSec);
                         activeBtn.innerHTML = `<span class="btn-spinner" aria-hidden="true"></span><span>Generating...</span>`;
-                        await window.MathMDExporter.downloadPdfViaCloud(pdfPayload);
+                        await attemptCloud();
                     } else {
                         throw firstErr;
                     }
@@ -401,7 +567,9 @@
             } catch (err) {
                 const msg = err && err.status === 429
                     ? "Daily cloud PDF limit reached — opening browser Print instead."
-                    : "Cloud PDF unavailable — opening browser Print instead.";
+                    : err && err.status === 403
+                        ? "Bot verification failed — opening browser Print instead."
+                        : "Cloud PDF unavailable — opening browser Print instead.";
                 showToast(msg, "warn", 4500);
                 window.MathMDExporter.printPdf(pdfPayload);
             } finally {
