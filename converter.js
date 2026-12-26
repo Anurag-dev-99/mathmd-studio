@@ -551,6 +551,7 @@
             .replace(/`[^`\n]+`/g, " ")
             .replace(/\$\$[\s\S]*?\$\$/g, " ")
             .replace(/\\\[[\s\S]*?\\\]/g, " ")
+            .replace(/\\begin\{(align\*?|aligned|equation\*?|gather\*?|multline\*?|cases|pmatrix|bmatrix|vmatrix|Bmatrix|Vmatrix|matrix|split)\}[\s\S]*?\\end\{\1\}/g, " ")
             .replace(/\\\([\s\S]*?\\\)/g, " ")
             .replace(/(?<!\\)\$(?!\$)[^\n$]+?(?<!\\)\$(?!\$)/g, " ");
 

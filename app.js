@@ -63,13 +63,14 @@
         const turnstileContainer = document.getElementById("turnstile-container");
 
         const savedDraft = readStorage(STORAGE_KEYS.draft, null);
+        const isFirstVisitSample = savedDraft === null;
         const state = {
             markdown: savedDraft !== null ? savedDraft : (window.MATHMD_SAMPLE || ""),
             customTitle: readStorage(STORAGE_KEYS.title, ""),
             uploadedFilename: "",
             theme: readStorage(STORAGE_KEYS.theme, "dark") === "light" ? "light" : "dark",
             viewport: readStorage(STORAGE_KEYS.viewport, "pc") === "mobile" ? "mobile" : "pc",
-            mobileTab: "edit",
+            mobileTab: isFirstVisitSample ? "preview" : "edit",
             lastResult: null,
             previewReady: false,
             queuedPayload: null,
@@ -129,7 +130,8 @@
 
         function updatePlainTextWarning(warnings) {
             if (!plaintextWarning || !plaintextWarningText) return;
-            if (warnings && warnings.likelyPlainText && !state.warningDismissed) {
+            const isSample = state.markdown.trim() === (window.MATHMD_SAMPLE || "").trim();
+            if (warnings && warnings.likelyPlainText && !state.warningDismissed && !isSample) {
                 plaintextWarningText.textContent = warnings.reason;
                 plaintextWarning.hidden = false;
             } else {
